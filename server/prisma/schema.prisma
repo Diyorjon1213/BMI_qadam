@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  login        String        @unique
+  passwordHash String
+  fullName     String
+  role         String        @default("STUDENT") // STUDENT | TEACHER | ADMIN
+  xp           Int           @default(0)
+  level        Int           @default(1)
+  badges       String        @default("[]") // JSON string array
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+
+  taughtClasses Class[]      @relation("TeacherClasses")
+  memberships   ClassMember[]
+  submissions   Submission[]
+  projects      Project[]
+  activityLogs  ActivityLog[]
+  videoProgress VideoProgress[]
+}
+
+model Class {
+  id          String        @id @default(uuid())
+  name        String
+  teacherId   String
+  academicYr  String
+  teacher     User          @relation("TeacherClasses", fields: [teacherId], references: [id])
+  members     ClassMember[]
+  assignments Assignment[]
+}
+
+model ClassMember {
+  classId   String
+  studentId String
+  joinedAt  DateTime @default(now())
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([classId, studentId])
+}
+
+model Module {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  order       Int
+  icon        String   @default("blocks")
+  lessons     Lesson[]
+}
+
+model Lesson {
+  id              String          @id @default(uuid())
+  moduleId        String
+  title           String
+  theory          String
+  videoUrl        String?
+  videoChapters   String          @default("[]") // JSON: [{time, label}]
+  durationMinutes Int             @default(15)
+  order           Int
+  module          Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  tasks           Task[]
+  videoProgress   VideoProgress[]
+}
+
+model VideoProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  lessonId    String
+  completed   Boolean  @default(false)
+  watchedSecs Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Task {
+  id             String       @id @default(uuid())
+  lessonId       String
+  title          String
+  statement      String
+  steps          String       @default("[]") // JSON string[]
+  starterProject String?      // JSON workspace state
+  allowedBlocks  String       @default("[]") // JSON string[] (empty = all allowed)
+  rules          String       @default("[]") // JSON Rule[]
+  xpReward       Int          @default(50)
+  difficulty     String       @default("MAJBURIY") // MAJBURIY | QOSHIMCHA | IJODIY
+  order          Int          @default(1)
+  lesson         Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  submissions    Submission[]
+  assignments    Assignment[]
+}
+
+model Assignment {
+  id       String   @id @default(uuid())
+  classId  String
+  taskId   String
+  dueDate  DateTime?
+  status   String   @default("ACTIVE")
+  class    Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Submission {
+  id          String      @id @default(uuid())
+  taskId      String
+  studentId   String
+  workspace   String      // JSON Blockly workspace state
+  pseudocode  String      @default("")
+  status      String      @default("DONE") // QUEUED | CHECKING | DONE | FAILED
+  attempt     Int         @default(1)
+  createdAt   DateTime    @default(now())
+  task        Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assessment  Assessment?
+}
+
+model Assessment {
+  id           String     @id @default(uuid())
+  submissionId String     @unique
+  score        Int
+  profile      String     // JSON AlgorithmicProfile
+  feedback     String     // JSON FeedbackPayload
+  teacherNote  String?
+  reviewedBy   String?
+  updatedAt    DateTime   @updatedAt
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id        String   @id @default(uuid())
+  authorId  String
+  title     String
+  workspace String   // JSON Blockly workspace state
+  isPublic  Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  target    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
