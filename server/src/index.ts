@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import path from 'path';
+import fs from 'fs';
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
@@ -490,6 +492,20 @@ app.patch('/api/teacher/assessments/:id', requireAuth, requireRole('TEACHER', 'A
   });
   res.json(updated);
 });
+
+// Serve built React frontend in production / single-service deploy
+const clientDistCandidates = [
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(__dirname, '../../../client/dist'),
+];
+const clientDist = clientDistCandidates.find((p) => fs.existsSync(p));
+if (clientDist) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`QADAM Server ishga tushdi: http://localhost:${PORT}`);

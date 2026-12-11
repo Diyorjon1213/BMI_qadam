@@ -1,0 +1,9 @@
+{
+  "name": "qadam-scratch-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix server install && npm --prefix server run db:push && npm --prefix server exec prisma generate && npm --prefix server run db:seed && npm --prefix server run build && npm --prefix client install && npm --prefix client run build",
+    "start": "npm --prefix server start"
+  }
+}
