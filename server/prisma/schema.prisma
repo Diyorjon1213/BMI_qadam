@@ -3,42 +3,57 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id           String        @id @default(uuid())
-  login        String        @unique
+  id           String   @id @default(uuid())
+  login        String   @unique
   passwordHash String
   fullName     String
-  role         String        @default("STUDENT") // STUDENT | TEACHER | ADMIN
-  xp           Int           @default(0)
-  level        Int           @default(1)
-  badges       String        @default("[]") // JSON string array
-  bio          String        @default("")
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
+  role         String   @default("STUDENT") // STUDENT | TEACHER | ADMIN
+  xp           Int      @default(0)
+  level        Int      @default(1)
+  badges       String   @default("[]")
+  bio          String   @default("")
+  isActive     Boolean  @default(true)
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
 
-  taughtClasses Class[]        @relation("TeacherClasses")
-  memberships   ClassMember[]
-  submissions   Submission[]
-  projects      Project[]
-  activityLogs  ActivityLog[]
-  videoProgress VideoProgress[]
-  messages      GroupMessage[]
+  taughtClasses   Class[]          @relation("TeacherClasses")
+  memberships     ClassMember[]
+  submissions     Submission[]
+  projects        Project[]
+  activityLogs    ActivityLog[]
+  videoProgress   VideoProgress[]
+  messages        GroupMessage[]
+  testAttempts    TestAttempt[]
+  surveyResponses SurveyResponse[]
 }
 
 model Class {
   id          String         @id @default(uuid())
   name        String
   description String         @default("")
+  grade       String         @default("5–6-sinf")
   teacherId   String
   academicYr  String
+  isDemo      Boolean        @default(false)
   teacher     User           @relation("TeacherClasses", fields: [teacherId], references: [id])
   members     ClassMember[]
   assignments Assignment[]
   messages    GroupMessage[]
+}
+
+model ClassMember {
+  classId   String
+  studentId String
+  joinedAt  DateTime @default(now())
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([classId, studentId])
 }
 
 model GroupMessage {
@@ -52,20 +67,11 @@ model GroupMessage {
   sender         User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
 }
 
-model ClassMember {
-  classId   String
-  studentId String
-  joinedAt  DateTime @default(now())
-  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
-  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@id([classId, studentId])
-}
-
 model Module {
   id          String   @id @default(uuid())
   title       String
   description String
+  grade       String   @default("5–6-sinf")
   order       Int
   icon        String   @default("blocks")
   lessons     Lesson[]
@@ -77,12 +83,30 @@ model Lesson {
   title           String
   theory          String
   videoUrl        String?
-  videoChapters   String          @default("[]") // JSON: [{time, label}]
+  videoSource     String          @default("YouTube")
+  videoAuthor     String          @default("IQROKIDS CODE")
+  videoAuthorUrl  String?
+  isOriginalVideo Boolean         @default(false)
+  videoChapters   String          @default("[]")
   durationMinutes Int             @default(15)
   order           Int
   module          Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   tasks           Task[]
   videoProgress   VideoProgress[]
+}
+
+model VideoLesson {
+  id         String   @id @default(uuid())
+  lessonNo   String
+  title      String
+  topic      String
+  videoUrl   String
+  source     String   @default("YouTube")
+  author     String   @default("IQROKIDS CODE")
+  authorUrl  String   @default("https://youtube.com/playlist?list=PLDBFjb87zfuH5PHgrri7VQIJ0CWZ0aIa8")
+  isOriginal Boolean  @default(false)
+  order      Int      @default(1)
+  createdAt  DateTime @default(now())
 }
 
 model VideoProgress {
@@ -103,10 +127,11 @@ model Task {
   lessonId       String
   title          String
   statement      String
-  steps          String       @default("[]") // JSON string[]
-  starterProject String?      // JSON workspace state
-  allowedBlocks  String       @default("[]") // JSON string[] (empty = all allowed)
-  rules          String       @default("[]") // JSON Rule[]
+  expectedOutput String       @default("")
+  steps          String       @default("[]")
+  starterProject String?
+  allowedBlocks  String       @default("[]")
+  rules          String       @default("[]")
   xpReward       Int          @default(50)
   difficulty     String       @default("MAJBURIY") // MAJBURIY | QOSHIMCHA | IJODIY
   order          Int          @default(1)
@@ -116,35 +141,36 @@ model Task {
 }
 
 model Assignment {
-  id       String   @id @default(uuid())
-  classId  String
-  taskId   String
-  dueDate  DateTime?
-  status   String   @default("ACTIVE")
-  class    Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
-  task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  id      String    @id @default(uuid())
+  classId String
+  taskId  String
+  dueDate DateTime?
+  status  String    @default("ACTIVE")
+  class   Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  task    Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
 }
 
 model Submission {
-  id          String      @id @default(uuid())
-  taskId      String
-  studentId   String
-  workspace   String      // JSON Blockly workspace state
-  pseudocode  String      @default("")
-  status      String      @default("DONE") // QUEUED | CHECKING | DONE | FAILED
-  attempt     Int         @default(1)
-  createdAt   DateTime    @default(now())
-  task        Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  assessment  Assessment?
+  id         String      @id @default(uuid())
+  taskId     String
+  studentId  String
+  workspace  String
+  pseudocode String      @default("")
+  status     String      @default("DONE")
+  attempt    Int         @default(1)
+  isDemo     Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  task       Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  student    User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assessment Assessment?
 }
 
 model Assessment {
   id           String     @id @default(uuid())
   submissionId String     @unique
   score        Int
-  profile      String     // JSON AlgorithmicProfile
-  feedback     String     // JSON FeedbackPayload
+  profile      String
+  feedback     String
   teacherNote  String?
   reviewedBy   String?
   updatedAt    DateTime   @updatedAt
@@ -155,7 +181,7 @@ model Project {
   id        String   @id @default(uuid())
   authorId  String
   title     String
-  workspace String   // JSON Blockly workspace state
+  workspace String
   isPublic  Boolean  @default(true)
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
@@ -167,6 +193,43 @@ model ActivityLog {
   userId    String
   action    String
   target    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ==================== BMI 3-BOB: PEDAGOGIK SAMARADORLIK MODULI ====================
+model TestQuestion {
+  id           String   @id @default(uuid())
+  testType     String   // PRE | POST
+  topic        String
+  question     String
+  options      String   // JSON string[]
+  correctIndex Int
+  order        Int      @default(1)
+  createdAt    DateTime @default(now())
+}
+
+model TestAttempt {
+  id         String   @id @default(uuid())
+  userId     String
+  testType   String   // PRE | POST
+  score      Int      // 0..100
+  correctCnt Int
+  totalCnt   Int
+  answers    String   // JSON number[]
+  isDemo     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SurveyResponse {
+  id        String   @id @default(uuid())
+  userId    String
+  interest  Int      // 1..5 Likert
+  clarity   Int      // 1..5 Likert
+  usability Int      // 1..5 Likert
+  comment   String   @default("")
+  isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

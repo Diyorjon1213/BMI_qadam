@@ -1,16 +1,35 @@
+databases:
+  - name: qadam-db
+    databaseName: qadam
+    user: qadam_user
+    plan: free
+
 services:
   - type: web
     name: qadam-scratch-platform
     runtime: node
     plan: free
+    healthCheckPath: /api/health
     buildCommand: npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        value: file:./dev.db
+        fromDatabase:
+          name: qadam-db
+          property: connectionString
       - key: JWT_SECRET
         generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_USER_PASSWORD
+        sync: false
+      - key: ENABLE_DEMO_LOGIN
+        value: "false"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: TARGET_GRADE
+        value: "5–6-sinf"
       - key: GEMINI_API_KEY
-        value: ""
+        sync: false

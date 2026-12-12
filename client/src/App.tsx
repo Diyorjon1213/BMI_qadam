@@ -53,6 +53,8 @@ function defaultScreenForRole(role: User['role']): Screen {
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [serverWaking, setServerWaking] = useState(false);
+  const [targetGrade, setTargetGrade] = useState('5–6-sinf');
   const [screen, setScreen] = useState<Screen>('courses');
   const [modules, setModules] = useState<ModuleItem[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
@@ -68,18 +70,52 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setAuthChecked(true);
-      return;
-    }
-    apiFetch<User>('/api/auth/me')
-      .then((u) => {
-        setUser(u);
-        setScreen(defaultScreenForRole(u.role));
-      })
-      .catch(() => setToken(null))
-      .finally(() => setAuthChecked(true));
+    let cancelled = false;
+    const wakeTimer = window.setTimeout(() => {
+      if (!cancelled) setServerWaking(true);
+    }, 2200);
+
+    const checkServerAndAuth = async (attempt = 0) => {
+      try {
+        const healthRes = await fetch('/api/health');
+        if (!healthRes.ok) throw new Error('Waking');
+        const health = await healthRes.json();
+        if (!cancelled && health?.targetGrade) setTargetGrade(health.targetGrade);
+        window.clearTimeout(wakeTimer);
+        if (!cancelled) setServerWaking(false);
+
+        const token = getToken();
+        if (!token) {
+          if (!cancelled) setAuthChecked(true);
+          return;
+        }
+        try {
+          const u = await apiFetch<User>('/api/auth/me');
+          if (!cancelled) {
+            setUser(u);
+            setScreen(defaultScreenForRole(u.role));
+          }
+        } catch {
+          setToken(null);
+        } finally {
+          if (!cancelled) setAuthChecked(true);
+        }
+      } catch {
+        if (!cancelled) setServerWaking(true);
+        if (attempt < 15 && !cancelled) {
+          window.setTimeout(() => checkServerAndAuth(attempt + 1), 3500);
+        } else if (!cancelled) {
+          setServerWaking(false);
+          setAuthChecked(true);
+        }
+      }
+    };
+
+    checkServerAndAuth();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(wakeTimer);
+    };
   }, []);
 
   const loadCourses = async () => {
@@ -128,8 +164,29 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--ink-muted)', fontWeight: 600 }}>
-        QADAM Studio yuklanmoqda...
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          background: 'var(--ebony-deep)',
+          padding: '24px',
+        }}
+      >
+        <div
+          className="studio-card"
+          style={{ maxWidth: '420px', width: '100%', padding: '28px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}
+        >
+          <QadamLogo size={46} />
+          <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--ink)' }}>
+            {serverWaking ? 'Server uyg‘onmoqda, 30–60 soniya kuting...' : 'QADAM Studio yuklanmoqda...'}
+          </div>
+          {serverWaking && (
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-muted)', lineHeight: 1.55 }}>
+              Platforma bepul bulut serverida joylashgani sababli qisqa tanaffusdan so‘ng qayta ishga tushmoqda. Sahifani yopmang — ulanish avtomatik tiklanadi.
+            </p>
+          )}
+        </div>
       </div>
     );
   }
@@ -311,7 +368,7 @@ export default function App() {
           <div style={{ maxWidth: '1060px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700 }}>O‘quv kurslari</h1>
+                <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700 }}>O‘quv kurslari ({targetGrade})</h1>
                 <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: 'var(--ink-muted)' }}>
                   Algoritmlash modullarini bosqichma-bosqich o‘rganing va amaliy topshiriqlarni bajaring.
                 </p>
