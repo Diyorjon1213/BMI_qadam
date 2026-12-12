@@ -9,10 +9,10 @@
   --sandy-dim: rgba(255, 235, 59, 0.1);
   --sandy-border: rgba(255, 235, 59, 0.35);
 
-  /* Text */
-  --ink: #e6e8ee;
-  --ink-muted: #8a90a0;
-  --ink-subtle: #666d80;
+  /* Text (WCAG AA contrast >= 4.5:1 on #0F1117 & #171A22) */
+  --ink: #eef0f6;
+  --ink-muted: #a6aec0;
+  --ink-subtle: #8b94a8;
   --ink-on-sandy: #0f1117;
 
   /* Semantic (restrained, professional) */
@@ -48,8 +48,8 @@
   --sandy-border: rgba(52, 78, 65, 0.35);
 
   --ink: #1b241f;
-  --ink-muted: #526058;
-  --ink-subtle: #74827a;
+  --ink-muted: #425048;
+  --ink-subtle: #55635b;
   --ink-on-sandy: #ffffff;
 
   --ok: #15803d;
@@ -103,6 +103,60 @@ pre,
 button {
   font-family: var(--font-sans);
   cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--sandy);
+  outline-offset: 2px;
+}
+
+/* Mobile & Tablet Responsive Rules */
+.mobile-topbar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--ebony);
+    border-bottom: 1px solid var(--ebony-border);
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+
+  .app-shell {
+    flex-direction: column !important;
+  }
+
+  .app-sidebar {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 80;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .app-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .app-main {
+    padding: 16px 14px 32px !important;
+  }
+
+  .studio-grid {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* Professional Clean Buttons */

@@ -8,6 +8,7 @@ import {
   Gamepad2,
   GraduationCap,
   LogOut,
+  Menu,
   MessageSquare,
   Moon,
   PlayCircle,
@@ -15,6 +16,7 @@ import {
   Sun,
   Trophy,
   User as UserIcon,
+  X,
   Zap,
 } from 'lucide-react';
 import { apiFetch, getToken, setToken } from './api';
@@ -66,6 +68,7 @@ export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(
     () => (localStorage.getItem('qadam_theme') as 'dark' | 'light') || 'dark'
   );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -240,9 +243,30 @@ export default function App() {
   const navItems = roleNavMap[user.role];
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', background: 'var(--ebony-deep)' }}>
+    <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', background: 'var(--ebony-deep)' }}>
+      {/* Mobile Topbar */}
+      <div className="mobile-topbar">
+        <QadamLogo size={30} />
+        <button
+          className="btn-ghost"
+          style={{ padding: '7px 10px' }}
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label="Menyuni ochish"
+        >
+          {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </div>
+
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 75 }}
+        />
+      )}
+
       {/* Role-Aware Sidebar */}
       <aside
+        className={`app-sidebar ${mobileMenuOpen ? 'open' : ''}`}
         style={{
           width: '236px',
           flexShrink: 0,
@@ -295,6 +319,7 @@ export default function App() {
                   onClick={() => {
                     if (item.id !== 'courses') setActiveTask(null);
                     setScreen(item.id);
+                    setMobileMenuOpen(false);
                   }}
                   style={{
                     width: '100%',
@@ -367,7 +392,7 @@ export default function App() {
       </aside>
 
       {/* Main Single-Purpose Screen Viewport */}
-      <main style={{ flex: 1, minWidth: 0, padding: '24px 28px 40px', overflowY: 'auto' }}>
+      <main className="app-main" style={{ flex: 1, minWidth: 0, padding: '24px 28px 40px', overflowY: 'auto' }}>
         {screen === 'courses' && !activeTask && (
           <div style={{ maxWidth: '1060px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>

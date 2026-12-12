@@ -224,6 +224,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
       {/* Focused 2-Pane Workspace: Blockly Editor + Live Stage Only */}
       <div
+        className="studio-grid"
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1.55fr) 410px',
