@@ -468,7 +468,7 @@ export default function App() {
 
         {screen === 'videos' && (
           <div style={{ maxWidth: '1120px', margin: '0 auto' }}>
-            <VideoLibrarySection />
+            <VideoLibrarySection canManage={user.role === 'TEACHER' || user.role === 'ADMIN'} />
           </div>
         )}
 

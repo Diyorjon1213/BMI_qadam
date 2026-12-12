@@ -960,6 +960,52 @@ app.post('/api/ai/chat', requireAuth, aiLimiter, async (req: AuthRequest, res) =
   res.json({ reply, source: 'local' });
 });
 
+// ==================== VIDEO LESSONS LIBRARY (ATTRIBUTION & ORIGINAL) ====================
+function normalizeVideoEmbedUrl(raw: string): string {
+  const url = raw.trim();
+  const watchMatch = url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}`;
+  const shortMatch = url.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+  if (shortMatch) return `https://www.youtube.com/embed/${shortMatch[1]}`;
+  return url;
+}
+
+app.get('/api/videos', requireAuth, async (_req, res) => {
+  const videos = await prisma.videoLesson.findMany({ orderBy: [{ isOriginal: 'desc' }, { order: 'asc' }] });
+  res.json(videos);
+});
+
+app.post('/api/videos', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req: AuthRequest, res) => {
+  const { lessonNo, title, topic, videoUrl, source, author, authorUrl, isOriginal } = req.body;
+  if (!title || !videoUrl) {
+    res.status(400).json({ error: 'Video nomi va havolasi majburiy' });
+    return;
+  }
+  const count = await prisma.videoLesson.count();
+  const created = await prisma.videoLesson.create({
+    data: {
+      lessonNo: String(lessonNo || `${count + 1}-dars`).trim(),
+      title: String(title).trim(),
+      topic: String(topic || 'Umumiy').trim(),
+      videoUrl: normalizeVideoEmbedUrl(String(videoUrl)),
+      source: String(source || (isOriginal ? 'QADAM Studio' : 'YouTube')).trim(),
+      author: String(author || req.user!.fullName).trim(),
+      authorUrl: String(authorUrl || '').trim(),
+      isOriginal: Boolean(isOriginal),
+      order: count + 1,
+    },
+  });
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: 'ADD_VIDEO', target: created.title },
+  });
+  res.status(201).json(created);
+});
+
+app.delete('/api/videos/:id', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req, res) => {
+  await prisma.videoLesson.delete({ where: { id: String(req.params.id) } });
+  res.json({ ok: true });
+});
+
 // ==================== ADMIN CONSOLE ====================
 app.get('/api/admin/overview', requireAuth, requireRole('ADMIN'), async (_req, res) => {
   const [users, classes, submissionsCount, messagesCount, assessments, auditLogs] = await Promise.all([
