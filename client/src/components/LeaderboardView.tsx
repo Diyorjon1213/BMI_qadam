@@ -90,7 +90,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({ students, curr
         <div>
           <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: 'var(--ink)' }}>Sinf reytingi</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: 'var(--ink-muted)' }}>
-            6-«A» sinf · Informatika va algoritmlash natijalari
+            5–6-sinf · Informatika va algoritmlash natijalari
           </p>
         </div>
 
