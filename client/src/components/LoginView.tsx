@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bot, Gamepad2, GraduationCap, PlayCircle, Sparkles, UserCheck } from 'lucide-react';
 import { apiFetch, setToken } from '../api';
 import { User } from '../types';
@@ -10,11 +10,19 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [login, setLogin] = useState('ali');
-  const [password, setPassword] = useState('123456');
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((r) => r.json())
+      .then((d) => setDemoEnabled(Boolean(d?.demoLoginEnabled)))
+      .catch(() => setDemoEnabled(false));
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,13 +44,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
     }
   };
 
-  const quickLogin = async (demoLogin: string) => {
+  const quickLogin = async (role: 'STUDENT' | 'TEACHER') => {
     setError('');
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: User }>('/api/auth/login', {
+      const res = await apiFetch<{ token: string; user: User }>('/api/auth/demo', {
         method: 'POST',
-        body: JSON.stringify({ login: demoLogin, password: '123456' }),
+        body: JSON.stringify({ role }),
       });
       setToken(res.token);
       onLogin(res.user);
@@ -203,23 +211,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
             </button>
           </form>
 
-          {/* Instant Demo Access */}
-          <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--ebony-border)' }}>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink-subtle)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <UserCheck size={14} color="var(--sandy)" /> TEZKOR DEMO KIRISH (parol: 123456)
+          {/* Instant Demo Access (Only shown when ENABLE_DEMO_LOGIN=true on server; no Admin shortcut) */}
+          {demoEnabled && (
+            <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--ebony-border)' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink-subtle)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <UserCheck size={14} color="var(--sandy)" /> DEMO REJIMDA TEZKOR KIRISH
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12.5px', padding: '8px' }} onClick={() => quickLogin('STUDENT')}>
+                  O‘quvchi (Demo)
+                </button>
+                <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12.5px', padding: '8px' }} onClick={() => quickLogin('TEACHER')}>
+                  O‘qituvchi (Demo)
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '7px' }}>
-              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('ali')}>
-                O‘quvchi
-              </button>
-              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('ustoz')}>
-                O‘qituvchi
-              </button>
-              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('admin')}>
-                Admin
-              </button>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

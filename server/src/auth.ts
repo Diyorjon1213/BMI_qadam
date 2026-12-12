@@ -1,7 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'qadam_scratch_platform_secret_key_2026';
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret && secret.length >= 16) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: JWT_SECRET (kamida 16 belgi) production muhitida majburiy!');
+  }
+  return 'dev_only_local_jwt_secret_do_not_use_in_prod';
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export interface AuthPayload {
   userId: string;
@@ -14,7 +23,7 @@ export interface AuthRequest extends Request {
 }
 
 export function signToken(payload: AuthPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: '24h' });
 }
 
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {

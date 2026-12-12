@@ -28,7 +28,4 @@ npm install
 npm run dev
 ```
 
-Demo hisoblar (parol: `123456`):
-- O‘quvchi: `ali`
-- O‘qituvchi: `ustoz`
-- Admin: `admin`
+> **Xavfsizlik eslatmasi:** Admin paroli `ADMIN_PASSWORD` muhit o‘zgaruvchisidan olinadi. Batafsil: [SECURITY.md](./SECURITY.md).

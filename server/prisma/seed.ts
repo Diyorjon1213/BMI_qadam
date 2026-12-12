@@ -1,12 +1,20 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Ma’lumotlar bazasi to‘ldirilmoqda...');
 
-  const passHash = await bcrypt.hash('123456', 10);
+  const adminPassRaw = process.env.ADMIN_PASSWORD?.trim() || crypto.randomBytes(12).toString('base64url');
+  if (!process.env.ADMIN_PASSWORD?.trim()) {
+    console.warn('OGOHLANTIRISH: ADMIN_PASSWORD env kiritilmagan! Admin uchun vaqtinchalik kuchli parol yaratildi.');
+  }
+  const demoPassRaw = process.env.DEMO_USER_PASSWORD?.trim() || crypto.randomBytes(10).toString('base64url');
+
+  const adminPassHash = await bcrypt.hash(adminPassRaw, 10);
+  const passHash = await bcrypt.hash(demoPassRaw, 10);
 
   // 1. Foydalanuvchilar
   const teacher = await prisma.user.upsert({
@@ -25,10 +33,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { login: 'admin' },
-    update: { fullName: 'Diyorjon Muxiddinov' },
+    update: { fullName: 'Diyorjon Muxiddinov', ...(process.env.ADMIN_PASSWORD?.trim() ? { passwordHash: adminPassHash } : {}) },
     create: {
       login: 'admin',
-      passwordHash: passHash,
+      passwordHash: adminPassHash,
       fullName: 'Diyorjon Muxiddinov',
       role: 'ADMIN',
       xp: 1500,

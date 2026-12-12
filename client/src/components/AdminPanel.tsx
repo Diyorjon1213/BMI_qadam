@@ -9,7 +9,7 @@ export const AdminPanel: React.FC = () => {
   const [createModal, setCreateModal] = useState(false);
   const [newFullName, setNewFullName] = useState('');
   const [newLogin, setNewLogin] = useState('');
-  const [newPassword, setNewPassword] = useState('123456');
+  const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState('STUDENT');
 
   const load = async () => {
