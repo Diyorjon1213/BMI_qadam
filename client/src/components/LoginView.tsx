@@ -208,12 +208,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
             <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink-subtle)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <UserCheck size={14} color="var(--sandy)" /> TEZKOR DEMO KIRISH (parol: 123456)
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center' }} onClick={() => quickLogin('ali')}>
-                O‘quvchi (Ali)
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '7px' }}>
+              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('ali')}>
+                O‘quvchi
               </button>
-              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center' }} onClick={() => quickLogin('ustoz')}>
-                O‘qituvchi (Ustoz)
+              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('ustoz')}>
+                O‘qituvchi
+              </button>
+              <button type="button" className="btn-outline-sandy" style={{ justifyContent: 'center', fontSize: '12px', padding: '8px 6px' }} onClick={() => quickLogin('admin')}>
+                Admin
               </button>
             </div>
           </div>

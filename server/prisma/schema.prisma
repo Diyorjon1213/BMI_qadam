@@ -16,25 +16,40 @@ model User {
   xp           Int           @default(0)
   level        Int           @default(1)
   badges       String        @default("[]") // JSON string array
+  bio          String        @default("")
   isActive     Boolean       @default(true)
   createdAt    DateTime      @default(now())
 
-  taughtClasses Class[]      @relation("TeacherClasses")
+  taughtClasses Class[]        @relation("TeacherClasses")
   memberships   ClassMember[]
   submissions   Submission[]
   projects      Project[]
   activityLogs  ActivityLog[]
   videoProgress VideoProgress[]
+  messages      GroupMessage[]
 }
 
 model Class {
-  id          String        @id @default(uuid())
+  id          String         @id @default(uuid())
   name        String
+  description String         @default("")
   teacherId   String
   academicYr  String
-  teacher     User          @relation("TeacherClasses", fields: [teacherId], references: [id])
+  teacher     User           @relation("TeacherClasses", fields: [teacherId], references: [id])
   members     ClassMember[]
   assignments Assignment[]
+  messages    GroupMessage[]
+}
+
+model GroupMessage {
+  id             String   @id @default(uuid())
+  classId        String
+  senderId       String
+  content        String
+  isAnnouncement Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  class          Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  sender         User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
 }
 
 model ClassMember {

@@ -25,15 +25,16 @@ async function main() {
 
   await prisma.user.upsert({
     where: { login: 'admin' },
-    update: {},
+    update: { fullName: 'Diyorjon Muxiddinov' },
     create: {
       login: 'admin',
       passwordHash: passHash,
-      fullName: 'Sardor Rahimov (Administrator)',
+      fullName: 'Diyorjon Muxiddinov',
       role: 'ADMIN',
-      xp: 999,
+      xp: 1500,
       level: 10,
-      badges: JSON.stringify(['Admin']),
+      bio: 'QADAM Studio platformasi asoschisi va bosh administratori.',
+      badges: JSON.stringify(['Platforma Asoschisi', 'Bosh Admin']),
     },
   });
 
@@ -82,9 +83,31 @@ async function main() {
     cls = await prisma.class.create({
       data: {
         name: '6-«A» sinf (Informatika)',
+        description: 'Scratch algoritmlash va vizual dasturlash asoslari guruhi',
         teacherId: teacher.id,
         academicYr: '2026–2027',
       },
+    });
+  }
+
+  // Boshlang'ich guruh xabarlari
+  const msgCount = await prisma.groupMessage.count({ where: { classId: cls.id } });
+  if (msgCount === 0) {
+    await prisma.groupMessage.createMany({
+      data: [
+        {
+          classId: cls.id,
+          senderId: teacher.id,
+          content: 'Assalomu alaykum, bolalar! 1-modul video darsliklarini ko‘rib, birinchi topshiriqni juma kunigacha yakunlang.',
+          isAnnouncement: true,
+        },
+        {
+          classId: cls.id,
+          senderId: ali.id,
+          content: 'Salom ustoz! 1-topshiriqni bajardim, kvadrat chizishda sikl blokini ishlatdim.',
+          isAnnouncement: false,
+        },
+      ],
     });
   }
 

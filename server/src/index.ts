@@ -493,6 +493,379 @@ app.patch('/api/teacher/assessments/:id', requireAuth, requireRole('TEACHER', 'A
   res.json(updated);
 });
 
+// ==================== PROFILE ====================
+app.get('/api/profile', requireAuth, async (req: AuthRequest, res) => {
+  const userId = req.user!.userId;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      submissions: { include: { assessment: true, task: true }, orderBy: { createdAt: 'desc' }, take: 15 },
+      videoProgress: { where: { completed: true } },
+      projects: { orderBy: { updatedAt: 'desc' }, take: 10 },
+      activityLogs: { orderBy: { createdAt: 'desc' }, take: 12 },
+      memberships: { include: { class: { include: { teacher: { select: { fullName: true } } } } } },
+      taughtClasses: true,
+    },
+  });
+  if (!user) {
+    res.status(404).json({ error: 'Foydalanuvchi topilmadi' });
+    return;
+  }
+
+  const scores = user.submissions.map((s) => s.assessment?.score).filter((x): x is number => typeof x === 'number');
+  const avgScore = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+
+  res.json({
+    id: user.id,
+    login: user.login,
+    fullName: user.fullName,
+    role: user.role,
+    xp: user.xp,
+    level: user.level,
+    bio: user.bio,
+    badges: JSON.parse(user.badges || '[]'),
+    createdAt: user.createdAt,
+    stats: {
+      submissionsCount: user.submissions.length,
+      avgScore,
+      videosCompleted: user.videoProgress.length,
+      projectsCount: user.projects.length,
+      classesCount: user.role === 'TEACHER' ? user.taughtClasses.length : user.memberships.length,
+    },
+    classes:
+      user.role === 'TEACHER'
+        ? user.taughtClasses.map((c) => ({ id: c.id, name: c.name, academicYr: c.academicYr }))
+        : user.memberships.map((m) => ({
+            id: m.class.id,
+            name: m.class.name,
+            academicYr: m.class.academicYr,
+            teacherName: m.class.teacher.fullName,
+          })),
+    recentActivities: user.activityLogs,
+    recentSubmissions: user.submissions.slice(0, 6).map((s) => ({
+      id: s.id,
+      taskTitle: s.task.title,
+      score: s.assessment?.score ?? 0,
+      createdAt: s.createdAt,
+    })),
+  });
+});
+
+app.patch('/api/profile', requireAuth, async (req: AuthRequest, res) => {
+  const userId = req.user!.userId;
+  const { fullName, bio, newPassword } = req.body;
+  const data: any = {};
+  if (typeof fullName === 'string' && fullName.trim().length >= 2) data.fullName = fullName.trim();
+  if (typeof bio === 'string') data.bio = bio.trim().slice(0, 240);
+  if (typeof newPassword === 'string' && newPassword.trim().length >= 6) {
+    data.passwordHash = await bcrypt.hash(newPassword.trim(), 10);
+  }
+
+  const updated = await prisma.user.update({ where: { id: userId }, data });
+  await prisma.activityLog.create({ data: { userId, action: 'UPDATE_PROFILE', target: updated.fullName } });
+
+  res.json({
+    id: updated.id,
+    login: updated.login,
+    fullName: updated.fullName,
+    role: updated.role,
+    xp: updated.xp,
+    level: updated.level,
+    bio: updated.bio,
+    badges: JSON.parse(updated.badges || '[]'),
+  });
+});
+
+// ==================== CLASSES & GROUP CHAT ====================
+app.get('/api/students/all', requireAuth, requireRole('TEACHER', 'ADMIN'), async (_req, res) => {
+  const students = await prisma.user.findMany({
+    where: { role: 'STUDENT', isActive: true },
+    orderBy: { fullName: 'asc' },
+    select: { id: true, fullName: true, login: true, xp: true, level: true },
+  });
+  res.json(students);
+});
+
+app.get('/api/classes', requireAuth, async (req: AuthRequest, res) => {
+  const { userId, role } = req.user!;
+  const where =
+    role === 'ADMIN'
+      ? {}
+      : role === 'TEACHER'
+      ? { teacherId: userId }
+      : { members: { some: { studentId: userId } } };
+
+  const classes = await prisma.class.findMany({
+    where,
+    include: {
+      teacher: { select: { id: true, fullName: true, login: true } },
+      members: {
+        include: {
+          student: { select: { id: true, fullName: true, login: true, xp: true, level: true } },
+        },
+      },
+      _count: { select: { messages: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+
+  res.json(
+    classes.map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description,
+      academicYr: c.academicYr,
+      teacher: c.teacher,
+      messagesCount: c._count.messages,
+      members: c.members.map((m) => m.student),
+    }))
+  );
+});
+
+app.post('/api/classes', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req: AuthRequest, res) => {
+  const { name, description, academicYr } = req.body;
+  if (!name || !String(name).trim()) {
+    res.status(400).json({ error: 'Guruh nomini kiriting' });
+    return;
+  }
+  const created = await prisma.class.create({
+    data: {
+      name: String(name).trim(),
+      description: String(description || '').trim(),
+      academicYr: String(academicYr || '2026–2027').trim(),
+      teacherId: req.user!.userId,
+    },
+  });
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: 'CREATE_CLASS', target: created.name },
+  });
+  res.status(201).json(created);
+});
+
+app.post('/api/classes/:classId/members', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req: AuthRequest, res) => {
+  const classId = String(req.params.classId);
+  const { studentId, login } = req.body;
+
+  const student = studentId
+    ? await prisma.user.findUnique({ where: { id: String(studentId) } })
+    : login
+    ? await prisma.user.findUnique({ where: { login: String(login).trim().toLowerCase() } })
+    : null;
+
+  if (!student) {
+    res.status(404).json({ error: 'O‘quvchi topilmadi' });
+    return;
+  }
+
+  await prisma.classMember.upsert({
+    where: { classId_studentId: { classId, studentId: student.id } },
+    update: {},
+    create: { classId, studentId: student.id },
+  });
+  res.json({ ok: true, student: { id: student.id, fullName: student.fullName, login: student.login } });
+});
+
+app.delete('/api/classes/:classId/members/:studentId', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req, res) => {
+  const classId = String(req.params.classId);
+  const studentId = String(req.params.studentId);
+  await prisma.classMember.deleteMany({ where: { classId, studentId } });
+  res.json({ ok: true });
+});
+
+app.get('/api/classes/:classId/messages', requireAuth, async (req, res) => {
+  const classId = String(req.params.classId);
+  const messages = await prisma.groupMessage.findMany({
+    where: { classId },
+    orderBy: { createdAt: 'asc' },
+    take: 100,
+    include: { sender: { select: { id: true, fullName: true, role: true } } },
+  });
+  res.json(messages);
+});
+
+app.post('/api/classes/:classId/messages', requireAuth, async (req: AuthRequest, res) => {
+  const classId = String(req.params.classId);
+  const { content, isAnnouncement } = req.body;
+  if (!content || !String(content).trim()) {
+    res.status(400).json({ error: 'Xabar matni bo‘sh bo‘lishi mumkin emas' });
+    return;
+  }
+  const canAnnounce = req.user!.role === 'TEACHER' || req.user!.role === 'ADMIN';
+  const msg = await prisma.groupMessage.create({
+    data: {
+      classId,
+      senderId: req.user!.userId,
+      content: String(content).trim().slice(0, 1000),
+      isAnnouncement: Boolean(canAnnounce && isAnnouncement),
+    },
+    include: { sender: { select: { id: true, fullName: true, role: true } } },
+  });
+  res.status(201).json(msg);
+});
+
+// ==================== STANDALONE AI CHAT ====================
+app.post('/api/ai/chat', requireAuth, async (req: AuthRequest, res) => {
+  const { message } = req.body;
+  const text = String(message || '').trim();
+  if (!text) {
+    res.status(400).json({ error: 'Savol matnini kiriting' });
+    return;
+  }
+
+  const role = req.user!.role;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (apiKey) {
+    try {
+      const systemHint =
+        role === 'TEACHER'
+          ? 'Sen informatika o‘qituvchisiga Scratch bo‘yicha dars rejasi, topshiriq va baholash g‘oyalari beruvchi o‘zbekcha AI metodistsan.'
+          : 'Sen maktab o‘quvchisiga Scratch va algoritmlashni tushunarli, do‘stona va o‘zbek tilida (lotin) o‘rgatuvchi AI ustozsan.';
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${systemHint}\n\nSavol: ${text}` }] }],
+            generationConfig: { temperature: 0.65, maxOutputTokens: 350 },
+          }),
+        }
+      );
+      if (resp.ok) {
+        const data: any = await resp.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (reply) {
+          res.json({ reply, source: 'gemini' });
+          return;
+        }
+      }
+    } catch {
+      // fallback below
+    }
+  }
+
+  const lower = text.toLowerCase();
+  let reply =
+    'Ajoyib savol! Algoritmlashda har qanday murakkab vazifani kichik qadamlarga (dekompozitsiya) bo‘lish eng muhim qoida. Qaysi Scratch bloki yoki mavzu bo‘yicha aniqroq tushuntirish kerak?';
+
+  if (lower.includes('sikl') || lower.includes('takror')) {
+    reply =
+      'Sikl (takrorlanuvchi algoritm) bir xil harakatlarni qayta-qayta yozmasdan bajarish uchun kerak. Masalan, kvadrat chizish uchun 4 marta: «90 qadam yur» va «90° o‘ngga buril» bloklarini «4 marta takrorla» ichiga joylasangiz kifoya!';
+  } else if (lower.includes('shart') || lower.includes('agar')) {
+    reply =
+      'Tarmoqlanuvchi algoritmda «agar ... bo‘lsa» bloki ishlatiladi. Masalan: agar «ball > 10» bo‘lsa — «G‘alaba!» deb ayt, aks holda — «Yana urinib ko‘r» deb ayt. Bu o‘yinlarga mantiq beradi.';
+  } else if (lower.includes('o‘zgaruvchi') || lower.includes('ozgaruvchi') || lower.includes('ball')) {
+    reply =
+      'O‘zgaruvchi — ma’lumot (masalan, ball, vaqt yoki hayot soni) saqlaydigan nomlangan quti. Dastur boshida «ball ni 0 ga o‘rnat» qilib, har yutuqda «ball ni 1 ga o‘zgartir» blokini ishlating.';
+  } else if (lower.includes('dars') || lower.includes('reja') || lower.includes('topshiriq')) {
+    reply =
+      '45 daqiqalik Scratch darsi uchun tavsiya: 5 daqiqa — muammoli savol, 10 daqiqa — video darslik va yangi blok namoyishi, 25 daqiqa — QADAM Studiyasida amaliy topshiriq (bloklar cheklangan rejimda), 5 daqiqa — natijalar va AI tahlilini muhokama qilish.';
+  } else if (lower.includes('o‘yin') || lower.includes('oyin') || lower.includes('loyiha')) {
+    reply =
+      'Boshlang‘ich o‘yin g‘oyasi: «Xazina yig‘uvchi» — o‘q tugmalari bilan qahramonni yuriting, yulduzchaga tekkanda «ball» o‘zgaruvchisini +1 qiling va 5 ballga yetganda g‘alaba xabarini chiqaring!';
+  }
+
+  res.json({ reply, source: 'local' });
+});
+
+// ==================== ADMIN CONSOLE ====================
+app.get('/api/admin/overview', requireAuth, requireRole('ADMIN'), async (_req, res) => {
+  const [users, classes, submissionsCount, messagesCount, assessments, auditLogs] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, login: true, fullName: true, role: true, xp: true, level: true, isActive: true, createdAt: true },
+    }),
+    prisma.class.findMany({
+      include: { teacher: { select: { fullName: true } }, _count: { select: { members: true, messages: true } } },
+    }),
+    prisma.submission.count(),
+    prisma.groupMessage.count(),
+    prisma.assessment.findMany({ select: { score: true } }),
+    prisma.activityLog.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: { user: { select: { fullName: true, role: true } } },
+    }),
+  ]);
+
+  const avgScore =
+    assessments.length > 0 ? Math.round(assessments.reduce((a, b) => a + b.score, 0) / assessments.length) : 0;
+
+  res.json({
+    stats: {
+      totalUsers: users.length,
+      studentsCount: users.filter((u) => u.role === 'STUDENT').length,
+      teachersCount: users.filter((u) => u.role === 'TEACHER').length,
+      adminsCount: users.filter((u) => u.role === 'ADMIN').length,
+      classesCount: classes.length,
+      submissionsCount,
+      messagesCount,
+      avgScore,
+    },
+    users,
+    classes: classes.map((c) => ({
+      id: c.id,
+      name: c.name,
+      academicYr: c.academicYr,
+      teacherName: c.teacher.fullName,
+      membersCount: c._count.members,
+      messagesCount: c._count.messages,
+    })),
+    auditLogs: auditLogs.map((l) => ({
+      id: l.id,
+      userName: l.user.fullName,
+      userRole: l.user.role,
+      action: l.action,
+      target: l.target,
+      createdAt: l.createdAt,
+    })),
+  });
+});
+
+app.post('/api/admin/users', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
+  const { login, password, fullName, role } = req.body;
+  if (!login || !password || !fullName) {
+    res.status(400).json({ error: 'Login, parol va F.I.Sh. majburiy' });
+    return;
+  }
+  const cleanLogin = String(login).trim().toLowerCase();
+  const exists = await prisma.user.findUnique({ where: { login: cleanLogin } });
+  if (exists) {
+    res.status(409).json({ error: 'Bu login allaqachon mavjud' });
+    return;
+  }
+  const safeRole = ['STUDENT', 'TEACHER', 'ADMIN'].includes(role) ? role : 'STUDENT';
+  const passwordHash = await bcrypt.hash(String(password), 10);
+  const created = await prisma.user.create({
+    data: {
+      login: cleanLogin,
+      passwordHash,
+      fullName: String(fullName).trim(),
+      role: safeRole,
+      badges: JSON.stringify([]),
+    },
+  });
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: 'ADMIN_CREATE_USER', target: `${created.fullName} (${safeRole})` },
+  });
+  res.status(201).json({ id: created.id, login: created.login, fullName: created.fullName, role: created.role, isActive: created.isActive });
+});
+
+app.patch('/api/admin/users/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
+  const id = String(req.params.id);
+  const { role, isActive, fullName } = req.body;
+  const data: any = {};
+  if (['STUDENT', 'TEACHER', 'ADMIN'].includes(role)) data.role = role;
+  if (typeof isActive === 'boolean') data.isActive = isActive;
+  if (typeof fullName === 'string' && fullName.trim().length >= 2) data.fullName = fullName.trim();
+
+  const updated = await prisma.user.update({ where: { id }, data });
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: 'ADMIN_UPDATE_USER', target: `${updated.fullName} (${updated.role})` },
+  });
+  res.json({ id: updated.id, login: updated.login, fullName: updated.fullName, role: updated.role, isActive: updated.isActive });
+});
+
 // Serve built React frontend in production / single-service deploy
 const clientDistCandidates = [
   path.resolve(__dirname, '../../client/dist'),
