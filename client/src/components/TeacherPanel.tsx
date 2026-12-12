@@ -22,6 +22,7 @@ function getInitials(name: string) {
 export const TeacherPanel: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'students' | 'submissions'>('students');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'HIGH' | 'NEED_HELP'>('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -86,7 +87,22 @@ export const TeacherPanel: React.FC = () => {
             {primaryClass?.name || 'Barcha sinflar'} · O‘quv yili {primaryClass?.academicYr || '2026–2027'}
           </p>
         </div>
-        <span className="pill pill-muted tabular">{students.length} nafar o‘quvchi · {data.stats.totalSubmissions} ta topshirish</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="seg-tabs">
+            <button
+              className={`seg-tab ${activeTab === 'students' ? 'active' : ''}`}
+              onClick={() => setActiveTab('students')}
+            >
+              O‘quvchilar reytingi ({students.length})
+            </button>
+            <button
+              className={`seg-tab ${activeTab === 'submissions' ? 'active' : ''}`}
+              onClick={() => setActiveTab('submissions')}
+            >
+              Topshirilgan ishlar ({data.recentSubmissions.length})
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Minimalist KPI Strip */}
@@ -123,7 +139,8 @@ export const TeacherPanel: React.FC = () => {
         ))}
       </div>
 
-      {/* Main Content Split: Student Ranking Table + Competency Summary */}
+      {/* TAB 1: Student Ranking Table + Competency Summary */}
+      {activeTab === 'students' && (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(280px, 0.75fr)', gap: '16px', alignItems: 'start' }}>
         {/* Professional Dense Class Ranking Table */}
         <div className="studio-card" style={{ overflow: 'hidden' }}>
@@ -291,8 +308,10 @@ export const TeacherPanel: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
-      {/* Recent Submissions & Manual Grading */}
+      {/* TAB 2: Recent Submissions & Manual Grading */}
+      {activeTab === 'submissions' && (
       <div className="studio-card" style={{ overflow: 'hidden' }}>
         <div
           style={{
@@ -406,6 +425,7 @@ export const TeacherPanel: React.FC = () => {
           })}
         </div>
       </div>
+      )}
     </div>
   );
 };
