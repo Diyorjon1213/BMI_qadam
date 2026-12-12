@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  ClipboardCheck,
   Code,
   Gamepad2,
   GraduationCap,
@@ -30,6 +31,7 @@ import { ProfileView } from './components/ProfileView';
 import { AiChatView } from './components/AiChatView';
 import { GroupChatView } from './components/GroupChatView';
 import { AdminPanel } from './components/AdminPanel';
+import { AssessmentView } from './components/AssessmentView';
 
 type Screen =
   | 'courses'
@@ -39,6 +41,7 @@ type Screen =
   | 'sandbox'
   | 'groups'
   | 'ai'
+  | 'assessments'
   | 'leaderboard'
   | 'teacher'
   | 'admin'
@@ -201,6 +204,7 @@ export default function App() {
       { id: 'courses', label: 'Kurslar', icon: BookOpen },
       { id: 'videos', label: 'Video darslar', icon: PlayCircle },
       { id: 'games', label: 'O‘yinlar', icon: Gamepad2 },
+      { id: 'assessments', label: 'Test va So‘rovnoma', icon: ClipboardCheck },
       { id: 'sandbox', label: 'Erkin Ijod', icon: Code },
       { id: 'groups', label: 'Sinf Chati', icon: MessageSquare },
       { id: 'ai', label: 'AI Ustoz', icon: Bot },
@@ -492,6 +496,8 @@ export default function App() {
         {screen === 'groups' && <GroupChatView userId={user.id} userRole={user.role} />}
 
         {screen === 'ai' && <AiChatView userRole={user.role} userName={user.fullName} />}
+
+        {screen === 'assessments' && <AssessmentView />}
 
         {screen === 'leaderboard' && (
           <LeaderboardView students={leaderboard} currentUserId={user.id} userRole={user.role} />

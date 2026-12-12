@@ -4,11 +4,12 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   Edit3,
   Minus,
   Search,
 } from 'lucide-react';
-import { apiFetch } from '../api';
+import { apiFetch, getToken } from '../api';
 
 function getInitials(name: string) {
   return name
@@ -22,7 +23,9 @@ function getInitials(name: string) {
 export const TeacherPanel: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'students' | 'submissions'>('students');
+  const [activeTab, setActiveTab] = useState<'students' | 'submissions' | 'effectiveness'>('students');
+  const [eff, setEff] = useState<any>(null);
+  const [includeDemo, setIncludeDemo] = useState(false);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'HIGH' | 'NEED_HELP'>('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -43,6 +46,26 @@ export const TeacherPanel: React.FC = () => {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'effectiveness') {
+      apiFetch(`/api/analytics/effectiveness?includeDemo=${includeDemo}`).then(setEff).catch(() => {});
+    }
+  }, [activeTab, includeDemo]);
+
+  const downloadCsv = async (anonymous: boolean) => {
+    const token = getToken();
+    const res = await fetch(`/api/analytics/export.csv?anonymous=${anonymous}&includeDemo=${includeDemo}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qadam_natijalar_${anonymous ? 'anonim' : 'toliq'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const saveGrade = async (assessmentId: string) => {
     await apiFetch(`/api/teacher/assessments/${assessmentId}`, {
@@ -100,6 +123,12 @@ export const TeacherPanel: React.FC = () => {
               onClick={() => setActiveTab('submissions')}
             >
               Topshirilgan ishlar ({data.recentSubmissions.length})
+            </button>
+            <button
+              className={`seg-tab ${activeTab === 'effectiveness' ? 'active' : ''}`}
+              onClick={() => setActiveTab('effectiveness')}
+            >
+              Samaradorlik (Pre/Post)
             </button>
           </div>
         </div>
@@ -425,6 +454,97 @@ export const TeacherPanel: React.FC = () => {
           })}
         </div>
       </div>
+      )}
+
+      {/* TAB 3: BMI 3-bob Effectiveness Analytics & CSV Export */}
+      {activeTab === 'effectiveness' && eff && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '13px', color: 'var(--ink-muted)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={includeDemo} onChange={(e) => setIncludeDemo(e.target.checked)} />
+              Demo (seed) ma’lumotlarni ham qo‘shib ko‘rsatish
+            </label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button className="btn-ghost" onClick={() => downloadCsv(false)}>
+                <Download size={14} /> CSV eksport (To‘liq)
+              </button>
+              <button className="btn-sandy" onClick={() => downloadCsv(true)}>
+                <Download size={14} /> CSV eksport (Anonim ID)
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px' }}>
+            {[
+              { label: 'Kirish testi (Pre-test)', value: `${eff.summary.preAvg}%`, note: `${eff.summary.preCount} ta natija` },
+              { label: 'Yakuniy test (Post-test)', value: `${eff.summary.postAvg}%`, note: `${eff.summary.postCount} ta natija` },
+              { label: 'Bilim o‘sish foizi', value: `${eff.summary.growthPct >= 0 ? '+' : ''}${eff.summary.growthPct}%`, note: 'Pre → Post dinamikasi', accent: true },
+              { label: 'Likert (1–5) o‘rtacha', value: `${eff.summary.likert.interest} / ${eff.summary.likert.clarity} / ${eff.summary.likert.usability}`, note: `Qiziqish / Tushunarli / Qulay (${eff.summary.surveyCount})` },
+            ].map((k, i) => (
+              <div key={i} className="studio-card" style={{ padding: '15px 17px', borderTop: k.accent ? '2px solid var(--sandy)' : undefined }}>
+                <div style={{ fontSize: '12px', color: 'var(--ink-muted)' }}>{k.label}</div>
+                <div className="tabular" style={{ fontSize: '23px', fontWeight: 700, color: k.accent ? 'var(--sandy)' : 'var(--ink)', margin: '5px 0 3px' }}>
+                  {k.value}
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'var(--ink-subtle)' }}>{k.note}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(260px, 0.8fr)', gap: '16px', alignItems: 'start' }}>
+            <div className="studio-card" style={{ overflow: 'hidden' }}>
+              <div style={{ padding: '13px 16px', borderBottom: '1px solid var(--ebony-border)', fontWeight: 600, fontSize: '14.5px' }}>
+                O‘quvchilar bo‘yicha Pre / Post o‘sish jadvali
+              </div>
+              <table className="pro-table">
+                <thead>
+                  <tr>
+                    <th>ID / O‘quvchi</th>
+                    <th>Pre-test</th>
+                    <th>Post-test</th>
+                    <th style={{ textAlign: 'right' }}>O‘sish</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {eff.students.map((st: any) => (
+                    <tr key={st.id}>
+                      <td>
+                        <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--ink-subtle)', marginRight: '8px' }}>{st.anonId}</span>
+                        <span style={{ fontWeight: 500 }}>{st.fullName}</span>
+                      </td>
+                      <td className="tabular">{st.preScore !== null ? `${st.preScore}%` : '—'}</td>
+                      <td className="tabular">{st.postScore !== null ? `${st.postScore}%` : '—'}</td>
+                      <td className="tabular" style={{ textAlign: 'right', fontWeight: 700, color: st.delta > 0 ? 'var(--ok)' : 'var(--ink-muted)' }}>
+                        {st.delta !== null ? `${st.delta > 0 ? '+' : ''}${st.delta}%` : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="studio-card" style={{ padding: '16px' }}>
+              <div style={{ fontWeight: 600, fontSize: '14.5px', marginBottom: '12px' }}>Eng ko‘p xato qilingan topshiriqlar</div>
+              {eff.hardestTasks.length === 0 ? (
+                <div style={{ fontSize: '13px', color: 'var(--ink-muted)' }}>Hali yetarli real topshirish yo‘q.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {eff.hardestTasks.map((t: any, i: number) => (
+                    <div key={i}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '4px' }}>
+                        <span>{t.title}</span>
+                        <span className="tabular" style={{ fontWeight: 700 }}>{t.avgScore}%</span>
+                      </div>
+                      <div style={{ height: '5px', background: 'var(--ebony-deep)', borderRadius: '999px', overflow: 'hidden' }}>
+                        <div style={{ width: `${t.avgScore}%`, height: '100%', background: t.avgScore < 70 ? 'var(--err)' : 'var(--sandy)' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

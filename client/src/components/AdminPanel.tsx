@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Lock, Plus, Search, ShieldCheck, Unlock, Users, X } from 'lucide-react';
+import { Activity, Lock, Plus, Search, ShieldCheck, Trash2, Unlock, Users, X } from 'lucide-react';
 import { apiFetch } from '../api';
 
 export const AdminPanel: React.FC = () => {
@@ -41,6 +41,14 @@ export const AdminPanel: React.FC = () => {
     load();
   };
 
+  const [clearNotice, setClearNotice] = useState('');
+
+  const clearDemoData = async () => {
+    const res = await apiFetch('/api/admin/clear-demo', { method: 'POST' });
+    setClearNotice(`Demo ma’lumotlar tozalandi (ishlar: ${res.deleted.submissions}, testlar: ${res.deleted.tests})`);
+    load();
+  };
+
   if (!data) {
     return (
       <div className="studio-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--ink-muted)' }}>
@@ -65,10 +73,16 @@ export const AdminPanel: React.FC = () => {
           </div>
           <h1 style={{ margin: '4px 0 0', fontSize: '24px', fontWeight: 700 }}>QADAM Platforma Administratsiyasi</h1>
         </div>
-        <button className="btn-sandy" onClick={() => setCreateModal(true)}>
-          <Plus size={15} /> Yangi foydalanuvchi
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button className="btn-ghost" onClick={clearDemoData} style={{ color: 'var(--err)' }}>
+            <Trash2 size={14} /> Demo ma’lumotlarni tozalash
+          </button>
+          <button className="btn-sandy" onClick={() => setCreateModal(true)}>
+            <Plus size={15} /> Yangi foydalanuvchi
+          </button>
+        </div>
       </div>
+      {clearNotice && <div className="pill pill-ok" style={{ alignSelf: 'flex-start', padding: '7px 12px' }}>{clearNotice}</div>}
 
       {/* System Metrics Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>

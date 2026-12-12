@@ -1006,6 +1006,251 @@ app.delete('/api/videos/:id', requireAuth, requireRole('TEACHER', 'ADMIN'), asyn
   res.json({ ok: true });
 });
 
+// ==================== BMI 3-BOB: PRE/POST TEST, LIKERT SURVEY & CSV EXPORT ====================
+app.get('/api/assessments/questions', requireAuth, async (req: AuthRequest, res) => {
+  const testType = req.query.type === 'POST' ? 'POST' : 'PRE';
+  const isStaff = req.user!.role === 'TEACHER' || req.user!.role === 'ADMIN';
+  const qs = await prisma.testQuestion.findMany({ where: { testType }, orderBy: { order: 'asc' } });
+  res.json(
+    qs.map((q) => ({
+      id: q.id,
+      testType: q.testType,
+      topic: q.topic,
+      question: q.question,
+      options: JSON.parse(q.options || '[]'),
+      ...(isStaff ? { correctIndex: q.correctIndex } : {}),
+    }))
+  );
+});
+
+app.post('/api/assessments/questions', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req, res) => {
+  const { testType, topic, question, options, correctIndex } = req.body;
+  if (!question || !Array.isArray(options) || options.length < 2) {
+    res.status(400).json({ error: 'Savol va kamida 2 ta javob varianti kiriting' });
+    return;
+  }
+  const type = testType === 'POST' ? 'POST' : 'PRE';
+  const count = await prisma.testQuestion.count({ where: { testType: type } });
+  const created = await prisma.testQuestion.create({
+    data: {
+      testType: type,
+      topic: String(topic || 'Algoritmlash').trim(),
+      question: String(question).trim(),
+      options: JSON.stringify(options.map((o: any) => String(o).trim())),
+      correctIndex: Math.max(0, Math.min(options.length - 1, Number(correctIndex) || 0)),
+      order: count + 1,
+    },
+  });
+  res.status(201).json(created);
+});
+
+app.post('/api/assessments/submit', requireAuth, async (req: AuthRequest, res) => {
+  const testType = req.body?.testType === 'POST' ? 'POST' : 'PRE';
+  const answers: number[] = Array.isArray(req.body?.answers) ? req.body.answers.map(Number) : [];
+  const qs = await prisma.testQuestion.findMany({ where: { testType }, orderBy: { order: 'asc' } });
+  if (qs.length === 0) {
+    res.status(400).json({ error: 'Test savollari topilmadi' });
+    return;
+  }
+
+  let correctCnt = 0;
+  qs.forEach((q, idx) => {
+    if (answers[idx] === q.correctIndex) correctCnt += 1;
+  });
+  const score = Math.round((correctCnt / qs.length) * 100);
+
+  const attempt = await prisma.testAttempt.create({
+    data: {
+      userId: req.user!.userId,
+      testType,
+      score,
+      correctCnt,
+      totalCnt: qs.length,
+      answers: JSON.stringify(answers),
+      isDemo: false,
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: `TEST_${testType}`, target: `${score}% (${correctCnt}/${qs.length})` },
+  });
+
+  res.status(201).json(attempt);
+});
+
+app.get('/api/assessments/my', requireAuth, async (req: AuthRequest, res) => {
+  const userId = req.user!.userId;
+  const [attempts, survey] = await Promise.all([
+    prisma.testAttempt.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.surveyResponse.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+  ]);
+  res.json({
+    pre: attempts.find((a) => a.testType === 'PRE') || null,
+    post: attempts.find((a) => a.testType === 'POST') || null,
+    survey,
+  });
+});
+
+app.post('/api/survey', requireAuth, async (req: AuthRequest, res) => {
+  const interest = Math.max(1, Math.min(5, Number(req.body?.interest) || 5));
+  const clarity = Math.max(1, Math.min(5, Number(req.body?.clarity) || 5));
+  const usability = Math.max(1, Math.min(5, Number(req.body?.usability) || 5));
+  const comment = String(req.body?.comment || '').trim().slice(0, 500);
+
+  const saved = await prisma.surveyResponse.create({
+    data: { userId: req.user!.userId, interest, clarity, usability, comment, isDemo: false },
+  });
+  await prisma.activityLog.create({
+    data: { userId: req.user!.userId, action: 'LIKERT_SURVEY', target: `Qiziqish:${interest} Tushunarli:${clarity} Qulay:${usability}` },
+  });
+  res.status(201).json(saved);
+});
+
+app.get('/api/analytics/effectiveness', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req, res) => {
+  const includeDemo = req.query.includeDemo === 'true';
+  const demoFilter = includeDemo ? {} : { isDemo: false };
+
+  const [students, attempts, surveys, submissions] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: 'STUDENT', ...(includeDemo ? {} : { isDemo: false }) },
+      select: { id: true, fullName: true, login: true, xp: true, level: true, isDemo: true },
+    }),
+    prisma.testAttempt.findMany({ where: demoFilter, orderBy: { createdAt: 'desc' } }),
+    prisma.surveyResponse.findMany({ where: demoFilter }),
+    prisma.submission.findMany({ where: demoFilter, include: { assessment: true, task: true } }),
+  ]);
+
+  const studentRows = students.map((st, idx) => {
+    const pre = attempts.find((a) => a.userId === st.id && a.testType === 'PRE');
+    const post = attempts.find((a) => a.userId === st.id && a.testType === 'POST');
+    const stSubs = submissions.filter((s) => s.studentId === st.id);
+    const taskAvg =
+      stSubs.length > 0
+        ? Math.round(stSubs.reduce((sum, s) => sum + (s.assessment?.score ?? 0), 0) / stSubs.length)
+        : 0;
+    return {
+      anonId: `STD-${String(idx + 1).padStart(3, '0')}`,
+      id: st.id,
+      fullName: st.fullName,
+      preScore: pre?.score ?? null,
+      postScore: post?.score ?? null,
+      delta: pre && post ? post.score - pre.score : null,
+      taskAvg,
+      submissionsCount: stSubs.length,
+    };
+  });
+
+  const preScores = studentRows.map((r) => r.preScore).filter((x): x is number => x !== null);
+  const postScores = studentRows.map((r) => r.postScore).filter((x): x is number => x !== null);
+  const preAvg = preScores.length > 0 ? Math.round(preScores.reduce((a, b) => a + b, 0) / preScores.length) : 0;
+  const postAvg = postScores.length > 0 ? Math.round(postScores.reduce((a, b) => a + b, 0) / postScores.length) : 0;
+  const growthPct = preAvg > 0 ? Math.round(((postAvg - preAvg) / preAvg) * 100) : postAvg - preAvg;
+
+  const avgLikert = (field: 'interest' | 'clarity' | 'usability') =>
+    surveys.length > 0 ? Number((surveys.reduce((s, r) => s + r[field], 0) / surveys.length).toFixed(2)) : 0;
+
+  // Eng ko'p xato qilingan topshiriqlar
+  const taskStatsMap = new Map<string, { title: string; scores: number[]; attempts: number }>();
+  for (const s of submissions) {
+    const entry = taskStatsMap.get(s.taskId) || { title: s.task.title, scores: [], attempts: 0 };
+    entry.scores.push(s.assessment?.score ?? 0);
+    entry.attempts += 1;
+    taskStatsMap.set(s.taskId, entry);
+  }
+  const hardestTasks = Array.from(taskStatsMap.values())
+    .map((t) => ({
+      title: t.title,
+      attempts: t.attempts,
+      avgScore: Math.round(t.scores.reduce((a, b) => a + b, 0) / t.scores.length),
+    }))
+    .sort((a, b) => a.avgScore - b.avgScore)
+    .slice(0, 5);
+
+  res.json({
+    summary: {
+      preAvg,
+      postAvg,
+      growthPct,
+      preCount: preScores.length,
+      postCount: postScores.length,
+      surveyCount: surveys.length,
+      likert: {
+        interest: avgLikert('interest'),
+        clarity: avgLikert('clarity'),
+        usability: avgLikert('usability'),
+      },
+    },
+    students: studentRows,
+    hardestTasks,
+  });
+});
+
+app.get('/api/analytics/export.csv', requireAuth, requireRole('TEACHER', 'ADMIN'), async (req, res) => {
+  const anonymous = req.query.anonymous === 'true';
+  const includeDemo = req.query.includeDemo === 'true';
+  const demoFilter = includeDemo ? {} : { isDemo: false };
+
+  const [students, attempts, surveys] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: 'STUDENT', ...(includeDemo ? {} : { isDemo: false }) },
+      orderBy: { fullName: 'asc' },
+    }),
+    prisma.testAttempt.findMany({ where: demoFilter, orderBy: { createdAt: 'desc' } }),
+    prisma.surveyResponse.findMany({ where: demoFilter, orderBy: { createdAt: 'desc' } }),
+  ]);
+
+  const header = [
+    anonymous ? 'Oquvchi_ID' : 'F_I_Sh',
+    'Pre_Test_Ball',
+    'Post_Test_Ball',
+    'Osish_Farqi',
+    'Likert_Qiziqish',
+    'Likert_Tushunarlilik',
+    'Likert_Qulaylik',
+    'XP',
+  ];
+
+  const rows = students.map((st, idx) => {
+    const pre = attempts.find((a) => a.userId === st.id && a.testType === 'PRE');
+    const post = attempts.find((a) => a.userId === st.id && a.testType === 'POST');
+    const srv = surveys.find((s) => s.userId === st.id);
+    const nameOrId = anonymous ? `STD-${String(idx + 1).padStart(3, '0')}` : `"${st.fullName.replace(/"/g, '""')}"`;
+    const delta = pre && post ? post.score - pre.score : '';
+    return [
+      nameOrId,
+      pre?.score ?? '',
+      post?.score ?? '',
+      delta,
+      srv?.interest ?? '',
+      srv?.clarity ?? '',
+      srv?.usability ?? '',
+      st.xp,
+    ].join(',');
+  });
+
+  // UTF-8 BOM for proper Uzbek Latin rendering in Microsoft Excel
+  const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="qadam_natijalar_${anonymous ? 'anonim' : 'toliq'}.csv"`);
+  res.send(csv);
+});
+
+app.post('/api/admin/clear-demo', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
+  const [delSubs, delTests, delSurveys] = await Promise.all([
+    prisma.submission.deleteMany({ where: { isDemo: true } }),
+    prisma.testAttempt.deleteMany({ where: { isDemo: true } }),
+    prisma.surveyResponse.deleteMany({ where: { isDemo: true } }),
+  ]);
+  await prisma.activityLog.create({
+    data: {
+      userId: req.user!.userId,
+      action: 'CLEAR_DEMO_DATA',
+      target: `Subs:${delSubs.count} Tests:${delTests.count} Surveys:${delSurveys.count}`,
+    },
+  });
+  res.json({ ok: true, deleted: { submissions: delSubs.count, tests: delTests.count, surveys: delSurveys.count } });
+});
+
 // ==================== ADMIN CONSOLE ====================
 app.get('/api/admin/overview', requireAuth, requireRole('ADMIN'), async (_req, res) => {
   const [users, classes, submissionsCount, messagesCount, assessments, auditLogs] = await Promise.all([
