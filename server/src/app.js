@@ -21,19 +21,27 @@ app.use(
   })
 );
 
-app.use(
-  cors({
+app.use(express.json({ limit: '3mb' }));
+
+// CORS only on /api routes, always allowing same-origin and configured ALLOWED_ORIGINS
+app.use('/api', (req, res, next) => {
+  const selfOrigin = `${req.protocol}://${req.get('host')}`;
+  return cors({
     origin: (origin, cb) => {
-      if (!origin || env.ALLOWED_ORIGINS.includes(origin) || env.NODE_ENV !== 'production') {
+      if (
+        !origin ||
+        origin === selfOrigin ||
+        env.ALLOWED_ORIGINS.includes(origin) ||
+        env.NODE_ENV !== 'production'
+      ) {
         return cb(null, true);
       }
       return cb(new Error('CORS: Ushbu domenga ruxsat berilmagan'));
     },
     credentials: true,
-  })
-);
+  })(req, res, next);
+});
 
-app.use(express.json({ limit: '3mb' }));
 app.use('/api', apiLimiter, apiRoutes);
 
 // Serve built React frontend in production / single-service deploy

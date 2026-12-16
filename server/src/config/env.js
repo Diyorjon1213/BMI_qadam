@@ -16,8 +16,11 @@ export const env = {
   ENABLE_DEMO_LOGIN: process.env.ENABLE_DEMO_LOGIN === 'true',
   TARGET_GRADE: process.env.TARGET_GRADE?.trim() || '5–6-sinf',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY?.trim() || '',
-  ALLOWED_ORIGINS: (process.env.CORS_ORIGIN || 'http://localhost:5173')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  ALLOWED_ORIGINS: [
+    ...(process.env.CORS_ORIGIN || 'http://localhost:5173')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL.trim()] : []),
+  ],
 };
