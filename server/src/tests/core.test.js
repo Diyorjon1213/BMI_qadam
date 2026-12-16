@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { analyzeWorkspace, evaluateSubmission, EvalRule } from '../evaluator';
-import { signToken } from '../auth';
-import { gradeUpdateSchema, loginSchema, registerSchema } from '../validation';
-import { generateAiAdvice } from '../aiAdvisor';
-import { app } from '../index';
+import { analyzeWorkspace, evaluateSubmission } from '../services/evaluator.service.js';
+import { signToken } from '../middlewares/auth.middleware.js';
+import { gradeUpdateSchema, loginSchema, registerSchema } from '../validators/schemas.js';
+import { generateAiAdvice } from '../services/ai.service.js';
+import { app } from '../app.js';
 
-describe('Scratch Evaluator & Algorithmic Profile', () => {
+describe('Scratch Evaluator Service', () => {
   it('returns empty profile and 0 score for empty workspace', () => {
-    const rules: EvalRule[] = [
+    const rules = [
       { id: 'ev', label: 'Hodisa', kind: 'requires', feature: 'events', weight: 50, hints: ['Hodisa qo‘ying'] },
       { id: 'lp', label: 'Sikl', kind: 'requires', feature: 'loops', weight: 50, hints: ['Sikl qo‘ying'] },
     ];
@@ -58,13 +58,11 @@ describe('Scratch Evaluator & Algorithmic Profile', () => {
   });
 
   it('adapts hint specificity based on attempt number', () => {
-    const rules: EvalRule[] = [
+    const rules = [
       { id: 'lp', label: 'Sikl', kind: 'requires', feature: 'loops', weight: 100, hints: ['Umumiy maslahat', 'Aniqroq maslahat', 'To‘liq yo‘riqnoma'] },
     ];
-    const r1 = evaluateSubmission({}, rules, 1);
-    const r3 = evaluateSubmission({}, rules, 3);
-    expect(r1.feedback.hints[0]).toBe('Umumiy maslahat');
-    expect(r3.feedback.hints[0]).toBe('To‘liq yo‘riqnoma');
+    expect(evaluateSubmission({}, rules, 1).feedback.hints[0]).toBe('Umumiy maslahat');
+    expect(evaluateSubmission({}, rules, 3).feedback.hints[0]).toBe('To‘liq yo‘riqnoma');
   });
 });
 

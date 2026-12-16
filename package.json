@@ -1,9 +1,9 @@
 {
   "name": "qadam-scratch-platform",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
-    "build": "npm --prefix server install --include=dev && npm --prefix server run db:generate && npm --prefix server run db:push && npm --prefix server run db:seed && npm --prefix server run build && npm --prefix client install --include=dev && npm --prefix client run build",
+    "build": "npm --prefix server install --include=dev && npm --prefix server run db:generate && npm --prefix server run db:push && npm --prefix server run db:seed && npm --prefix client install --include=dev && npm --prefix client run build",
     "start": "npm --prefix server start",
     "test": "npm --prefix server test"
   }
