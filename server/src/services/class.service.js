@@ -115,3 +115,16 @@ export async function postClassMessage(classId, userId, role, { content, isAnnou
     include: { sender: { select: { id: true, fullName: true, role: true } } },
   });
 }
+
+export async function deleteClassMessage(classId, messageId, userId, role) {
+  const msg = await prisma.groupMessage.findUnique({ where: { id: messageId } });
+  if (!msg || msg.classId !== classId) {
+    throw Object.assign(new Error('Xabar topilmadi'), { status: 404 });
+  }
+  const canDelete = msg.senderId === userId || role === 'ADMIN' || (role === 'TEACHER' && (await assertTeacherOwnsClass(classId, userId, role)));
+  if (!canDelete) {
+    throw Object.assign(new Error('Faqat o‘z xabaringizni o‘chira olasiz'), { status: 403 });
+  }
+  await prisma.groupMessage.delete({ where: { id: messageId } });
+  return { ok: true };
+}

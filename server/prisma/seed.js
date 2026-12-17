@@ -544,26 +544,58 @@ async function main() {
     }
   }
 
-  // 5. BMI 3-bob: Kirish (PRE) va Yakuniy (POST) test savollari bazasi
+  // 5. BMI 3-bob: 30 ta mavzulashtirilgan test savoli (PRE, POST va 6 ta mavzu)
   const qCount = await prisma.testQuestion.count();
-  if (qCount === 0) {
+  if (qCount < 25) {
     const questions = [
-      // PRE-TEST (5 savol)
-      { testType: 'PRE', order: 1, topic: 'Chiziqli algoritm', question: 'Chiziqli algoritmda buyruqlar qanday tartibda bajariladi?', options: ['Tasodifiy tartibda', 'Yuqoridan pastga ketma-ket bir marta', 'Faqat shart rost bo‘lganda', 'Cheksiz takrorlanib'], correctIndex: 1 },
+      // PRE-TEST (6 savol)
+      { testType: 'PRE', order: 1, topic: 'Chiziqli algoritmlar', question: 'Chiziqli algoritmda buyruqlar qanday tartibda bajariladi?', options: ['Tasodifiy tartibda', 'Yuqoridan pastga ketma-ket bir marta', 'Faqat shart rost bo‘lganda', 'Cheksiz takrorlanib'], correctIndex: 1 },
       { testType: 'PRE', order: 2, topic: 'Scratch asoslari', question: 'Scratch muhitida dasturni ishga tushiruvchi asosiy hodisa bloki qaysi?', options: ['10 qadam yur', 'Yashil bayroq bosilganda', 'Qalamni tushir', 'Salom deb ayt'], correctIndex: 1 },
       { testType: 'PRE', order: 3, topic: 'Sikllar', question: 'Kvadrat chizishda 4 ta teng tomonni chizish uchun qaysi blok eng qulay?', options: ['4 marta takrorla', 'Agar ... bo‘lsa', 'Qalamni ko‘tar', 'O‘lchamni o‘zgartir'], correctIndex: 0 },
       { testType: 'PRE', order: 4, topic: 'Shartlar', question: '«Agar ball > 5 bo‘lsa» bloki qaysi algoritm turiga kiradi?', options: ['Chiziqli', 'Tarmoqlanuvchi', 'Faqat grafik', 'Tovushli'], correctIndex: 1 },
       { testType: 'PRE', order: 5, topic: 'O‘zgaruvchilar', question: 'O‘yinda o‘quvchining ballini saqlash va oshirish uchun nima ishlatiladi?', options: ['Sahna foni', 'O‘zgaruvchi', 'Qalam rangi', 'Kutish bloki'], correctIndex: 1 },
-      // POST-TEST (5 savol)
-      { testType: 'POST', order: 1, topic: 'Sikllar va burchak', question: 'Teng tomonli uchburchak chizish uchun «3 marta takrorla» ichida necha daraja burilish kerak?', options: ['60°', '90°', '120°', '180°'], correctIndex: 2 },
-      { testType: 'POST', order: 2, topic: 'Tarmoqlanuvchi algoritm', question: '«Agar ... bo‘lsa / aks holda» blokida shart yolg‘on bo‘lsa qaysi qism bajariladi?', options: ['Birinchi qism', 'Aks holda qismi', 'Dastur o‘chadi', 'Ikkalasi ham bajariladi'], correctIndex: 1 },
+      { testType: 'PRE', order: 6, topic: 'Hodisalar', question: 'Spraytni klaviatura tugmasi orqali boshqarish qaysi kategoriya blokida joylashgan?', options: ['Hodisalar', 'Qalam', 'Operatorlar', 'Ko‘rinish'], correctIndex: 0 },
+
+      // POST-TEST (6 savol)
+      { testType: 'POST', order: 1, topic: 'Sikllar', question: 'Teng tomonli uchburchak chizish uchun «3 marta takrorla» ichida necha daraja burilish kerak?', options: ['60°', '90°', '120°', '180°'], correctIndex: 2 },
+      { testType: 'POST', order: 2, topic: 'Shartlar', question: '«Agar ... bo‘lsa / aks holda» blokida shart yolg‘on bo‘lsa qaysi qism bajariladi?', options: ['Birinchi qism', 'Aks holda qismi', 'Dastur o‘chadi', 'Ikkalasi ham bajariladi'], correctIndex: 1 },
       { testType: 'POST', order: 3, topic: 'O‘zgaruvchilar', question: '«ball = 0» qilib, «5 marta takrorla» ichida «ball ni 2 ga o‘zgartir» bajarilsa, ball nechaga teng bo‘ladi?', options: ['5', '7', '10', '12'], correctIndex: 2 },
-      { testType: 'POST', order: 4, topic: 'Parallelizm', question: 'Bitta loyihada ikkita «Yashil bayroq bosilganda» skripti bo‘lsa nima sodir bo‘ladi?', options: ['Xato chiqadi', 'Faqat birinchisi ishlaydi', 'Ikkala skript bir vaqtda parallel ishlaydi', 'Ikkinchisi o‘chib ketadi'], correctIndex: 2 },
-      { testType: 'POST', order: 5, topic: 'Dekompozitsiya', question: 'Murakkab loyihani kichik, mustaqil qismlarga ajratish qanday ataladi?', options: ['Dekompozitsiya', 'Sintaksis', 'Shifrlash', 'Kompilyatsiya'], correctIndex: 0 },
+      { testType: 'POST', order: 4, topic: 'Hodisalar', question: 'Bitta loyihada ikkita «Yashil bayroq bosilganda» skripti bo‘lsa nima sodir bo‘ladi?', options: ['Xato chiqadi', 'Faqat birinchisi ishlaydi', 'Ikkala skript bir vaqtda parallel ishlaydi', 'Ikkinchisi o‘chib ketadi'], correctIndex: 2 },
+      { testType: 'POST', order: 5, topic: 'Chiziqli algoritmlar', question: 'Murakkab loyihani kichik, mustaqil qismlarga ajratish qanday ataladi?', options: ['Dekompozitsiya', 'Sintaksis', 'Shifrlash', 'Kompilyatsiya'], correctIndex: 0 },
+      { testType: 'POST', order: 6, topic: 'Sikllar', question: '5 qirrali yulduz chizish uchun «5 marta takrorla» ichida necha daraja burilish ishlatiladi?', options: ['72°', '90°', '120°', '144°'], correctIndex: 3 },
+
+      // MAVZULASHTIRILGAN TESTLAR (18 ta qo'shimcha savol — har mavzuda ko'plab savollar)
+      { testType: 'TOPIC', order: 1, topic: 'Chiziqli algoritmlar', question: 'Sahna markazining koordinatasi nechaga teng?', options: ['(100, 100)', '(0, 0)', '(-100, 0)', '(50, 50)'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 2, topic: 'Chiziqli algoritmlar', question: 'Sprayt o‘ngga harakatlanganda qaysi koordinata oshadi?', options: ['Y koordinata', 'X koordinata', 'Ikkalasi kamayadi', 'Hech biri o‘zgarmaydi'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 3, topic: 'Chiziqli algoritmlar', question: 'Qalam bilan chiziq qoldirish uchun harakatdan oldin qaysi blok qo‘yiladi?', options: ['Qalamni ko‘tar', 'Qalamni tushir', 'O‘lchamni o‘zgartir', 'Kutish'], correctIndex: 1 },
+
+      { testType: 'TOPIC', order: 4, topic: 'Sikllar', question: 'Aylana chizish uchun «36 marta takrorla» ichida necha daraja burilish kerak?', options: ['5°', '10°', '30°', '45°'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 5, topic: 'Sikllar', question: 'Bitta «takrorla» blokining ichiga boshqa «takrorla» blokini joylash nima deyiladi?', options: ['Chiziqli algoritm', 'Ichma-ich sikl', 'O‘zgaruvchi', 'Hodisa'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 6, topic: 'Sikllar', question: 'Kvadrat chizishda 8 ta harakat bloki o‘rniga sikl ishlatsak qanday foyda bo‘ladi?', options: ['Kod qisqa va tushunarli bo‘ladi', 'Rang yo‘qoladi', 'Sprayt sekinlashadi', 'Hech qanday foyda yo‘q'], correctIndex: 0 },
+
+      { testType: 'TOPIC', order: 7, topic: 'Shartlar', question: '«ball = 7» bo‘lsa, «ball > 10» mantiqiy ifodasi qanday qiymat qaytaradi?', options: ['Rost (true)', 'Yolg‘on (false)', '10', '7'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 8, topic: 'Shartlar', question: 'Taqqoslash bloklari (>, <, =) Scratchda qaysi kategoriyada joylashgan?', options: ['Harakat', 'Operatorlar', 'Tovush', 'Qalam'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 9, topic: 'Shartlar', question: 'Ikki xil natijadan birini tanlash uchun qaysi blok ishlatiladi?', options: ['... marta takrorla', 'Agar ... bo‘lsa / aks holda', 'Qalamni tushir', '10 qadam yur'], correctIndex: 1 },
+
+      { testType: 'TOPIC', order: 10, topic: 'O‘zgaruvchilar', question: 'O‘yin qayta boshlanganda «ball» ni 0 qilish uchun qaysi blok kerak?', options: ['ball ni 0 ga o‘rnat', 'ball ni 0 ga o‘zgartir', 'ball ni o‘chir', '10 qadam yur'], correctIndex: 0 },
+      { testType: 'TOPIC', order: 11, topic: 'O‘zgaruvchilar', question: '«hisob = 4» edi. «hisob ni 3 ga o‘zgartir» bajarilgach qiymati nechaga teng bo‘ladi?', options: ['3', '4', '7', '12'], correctIndex: 2 },
+      { testType: 'TOPIC', order: 12, topic: 'O‘zgaruvchilar', question: 'Qaysi birini o‘zgaruvchida saqlash eng mantiqiy?', options: ['O‘yin balli va hayot soni', 'Monitor o‘lchami', 'Klaviatura rangi', 'Sinf eshigi'], correctIndex: 0 },
+
+      { testType: 'TOPIC', order: 13, topic: 'Hodisalar', question: 'Hodisa bloklarining shakli nimasi bilan farq qiladi?', options: ['Ustiga boshqa blok ulanmaydi (qalpoqchali)', 'Uchburchak bo‘ladi', 'Faqat qora rangda', 'Ostiga blok ulanmaydi'], correctIndex: 0 },
+      { testType: 'TOPIC', order: 14, topic: 'Hodisalar', question: 'Bo‘shliq (Space) tugmasi bosilganda qahramon sakrashi uchun qaysi blok kerak?', options: ['Tugmasi bosilganda', 'Qalamni tushir', 'Chizmani tozala', 'O‘lchamni o‘zgartir'], correctIndex: 0 },
+      { testType: 'TOPIC', order: 15, topic: 'Hodisalar', question: 'Bir nechta skriptning bir vaqtda bajarilishi qanday nomlanadi?', options: ['Parallelizm', 'Ketma-ketlik', 'Xeshlash', 'Sikl'], correctIndex: 0 },
+
+      { testType: 'TOPIC', order: 16, topic: 'Scratch asoslari', question: 'Scratch sahnasida harakatlanuvchi obyekt nima deb ataladi?', options: ['Sprayt', 'Server', 'Fayl', 'Brauzer'], correctIndex: 0 },
+      { testType: 'TOPIC', order: 17, topic: 'Scratch asoslari', question: 'Qahramon gapirishi uchun qaysi kategoriya blokidan foydalaniladi?', options: ['Harakat', 'Ko‘rinish', 'Qalam', 'Operatorlar'], correctIndex: 1 },
+      { testType: 'TOPIC', order: 18, topic: 'Scratch asoslari', question: 'Bloklardan hosil bo‘lgan matnli algoritm ko‘rinishi nima deyiladi?', options: ['Psevdokod', 'Rasm', 'Audio', 'Video'], correctIndex: 0 },
     ];
-    await prisma.testQuestion.createMany({
-      data: questions.map((q) => ({ ...q, options: JSON.stringify(q.options) })),
-    });
+    // Avoid duplicates on re-seed
+    for (const q of questions) {
+      const exists = await prisma.testQuestion.findFirst({ where: { question: q.question } });
+      if (!exists) {
+        await prisma.testQuestion.create({ data: { ...q, options: JSON.stringify(q.options) } });
+      }
+    }
   }
 
   // 6. Demo topshirishlar va Demo Pre/Post/Likert (barchasi isDemo: true bilan ajratilgan!)

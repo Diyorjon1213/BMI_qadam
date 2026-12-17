@@ -16,9 +16,10 @@ export interface GameSubLevel {
 }
 
 export interface GameDef {
-  id: 'maze' | 'debug' | 'draw' | 'cond' | 'counter';
+  id: 'maze' | 'debug' | 'draw' | 'cond' | 'counter' | 'space' | 'colors' | 'spiral';
   title: string;
   badge: string;
+  accent: string;
   summary: string;
   levels: GameSubLevel[];
 }
@@ -28,6 +29,7 @@ export const GAMES_CATALOG: GameDef[] = [
     id: 'maze',
     title: 'Xazina ovi (Labirint)',
     badge: 'Xazina Ovchisi',
+    accent: '#34d399',
     summary: 'Qahramonni to‘siqlardan olib o‘tib yulduzchaga (★) yetkazing.',
     levels: [
       {
@@ -79,6 +81,7 @@ export const GAMES_CATALOG: GameDef[] = [
     id: 'debug',
     title: 'Xatoni top (Debug)',
     badge: 'Xato Ovchisi',
+    accent: '#f87171',
     summary: 'Buzilgan Scratch skriptlardagi mantiqiy xatolarni topib tuzating.',
     levels: [
       {
@@ -179,6 +182,7 @@ export const GAMES_CATALOG: GameDef[] = [
     id: 'draw',
     title: 'Naqsh ustasi (Qalam)',
     badge: 'Naqsh Ustasi',
+    accent: '#a78bfa',
     summary: 'Sikl va burchaklar yordamida geometrik yulduz va naqshlar chizing.',
     levels: [
       {
@@ -215,6 +219,7 @@ export const GAMES_CATALOG: GameDef[] = [
     id: 'cond',
     title: 'Shartli qal’a (Agar–Aks holda)',
     badge: 'Mantiq Ustasi',
+    accent: '#38bdf8',
     summary: 'Shart bloklari yordamida o‘zgaruvchi qiymatini tekshirib to‘g‘ri qaror qabul qiling.',
     levels: [
       {
@@ -251,6 +256,7 @@ export const GAMES_CATALOG: GameDef[] = [
     id: 'counter',
     title: 'Hisoblagich va Hodisa',
     badge: 'Hisob Ustasi',
+    accent: '#fbbf24',
     summary: 'O‘zgaruvchilar va sikllar yordamida tezkor ball hisoblagich dasturini yig‘ing.',
     levels: [
       {
@@ -280,6 +286,119 @@ export const GAMES_CATALOG: GameDef[] = [
           s.variables.ball >= 5 && s.speech.trim().length > 0 && Math.abs(s.x - -80) >= 60
             ? { won: true, message: 'A’lo! Harakat, hisoblagich va xabar uyg‘unlashdi!' }
             : { won: false, message: 'Ball >= 5, qahramon siljigan va yakuniy xabar aytilgan bo‘lishi kerak.' },
+      },
+    ],
+  },
+  {
+    id: 'space',
+    title: 'Kosmik marshrut (Koordinata)',
+    badge: 'Kosmos Ustasi',
+    accent: '#60a5fa',
+    summary: 'X va Y koordinatalari yordamida qahramonni fazoviy stansiyaga olib boring.',
+    levels: [
+      {
+        levelNo: 1,
+        name: '1-daraja: Aniq qo‘nish',
+        description: '«x: y: nuqtaga bor» bloki yordamida to‘g‘ridan-to‘g‘ri (120, 80) nuqtadagi yulduzga uching.',
+        hint: '«x: 120 y: 80 nuqtaga bor» blokini yashil bayroq ostiga ulang.',
+        xp: 75,
+        startX: -120,
+        startY: -80,
+        allowedBlocks: ['scratch_when_flag', 'scratch_goto_xy', 'scratch_pen_down', 'scratch_say'],
+        overlay: { goal: { x: 120, y: 80, radius: 28 } },
+        checkWin: (s) =>
+          Math.hypot(s.x - 120, s.y - 80) <= 26
+            ? { won: true, message: 'Aniq qo‘nish! Fazoviy koordinatani mukammal topdingiz!' }
+            : { won: false, message: `Hozirgi nuqta (${Math.round(s.x)}, ${Math.round(s.y)}). Maqsad: (120, 80).` },
+      },
+      {
+        levelNo: 2,
+        name: '2-daraja: Ikki sayyora oralig‘i',
+        description: 'Qalamni tushirib (-100, 60) dan (100, -60) nuqtaga uchib chiziq torting va xabar ayting.',
+        hint: '«Qalamni tushir» -> «x: 100 y: -60 nuqtaga bor» -> «Yetib keldim!» deb ayt.',
+        xp: 105,
+        startX: -100,
+        startY: 60,
+        allowedBlocks: ['scratch_when_flag', 'scratch_goto_xy', 'scratch_pen_down', 'scratch_pen_color', 'scratch_say'],
+        overlay: { goal: { x: 100, y: -60, radius: 28 } },
+        checkWin: (s) =>
+          Math.hypot(s.x - 100, s.y - -60) <= 28 && s.segments.length >= 1 && s.speech.trim().length > 0
+            ? { won: true, message: 'Ajoyib kosmik marshrut! Chiziq va xabar to‘liq bajarildi!' }
+            : { won: false, message: '(100, -60) ga qalam bilan chizib boring va yakuniy xabar ayting.' },
+      },
+    ],
+  },
+  {
+    id: 'colors',
+    title: 'Svetofor va Ranglar',
+    badge: 'Dizayner',
+    accent: '#fb7185',
+    summary: 'Ko‘rinish, o‘lcham va kutish bloklari bilan jonli animatsiya yarating.',
+    levels: [
+      {
+        levelNo: 1,
+        name: '1-daraja: Yashil signal',
+        description: 'Qahramon rangini yashil qiling, o‘lchamini kattalashtiring va «Yurish mumkin!» deb ayting.',
+        hint: '«qahramon rangini Yashil qil», «o‘lchamni 20 ga o‘zgartir», «... deb ayt».',
+        xp: 75,
+        startX: 0,
+        startY: 0,
+        allowedBlocks: ['scratch_when_flag', 'scratch_set_color', 'scratch_change_size', 'scratch_wait', 'scratch_say'],
+        checkWin: (s) =>
+          s.color === '#4ADE80' && s.size > 100 && s.speech.trim().length > 0
+            ? { won: true, message: 'A’lo! Yashil signal va animatsiya tayyor!' }
+            : { won: false, message: 'Rang yashil (#4ADE80), o‘lcham > 100 va xabar aytilgan bo‘lsin.' },
+      },
+      {
+        levelNo: 2,
+        name: '2-daraja: Pulsatsiya animatsiyasi',
+        description: 'Sikl ichida o‘lchamni 3 marta kattalashtiring va rangni moviy qiling.',
+        hint: '«qahramon rangini Moviy qil» + «3 marta takrorla» ichida «o‘lchamni 15 ga o‘zgartir».',
+        xp: 100,
+        startX: 0,
+        startY: 0,
+        allowedBlocks: ['scratch_when_flag', 'scratch_set_color', 'scratch_change_size', 'scratch_repeat', 'scratch_wait'],
+        checkWin: (s) =>
+          s.color === '#60A5FA' && s.size >= 130
+            ? { won: true, message: 'Super animatsiya! O‘lcham va rang mukammal sozlandi!' }
+            : { won: false, message: 'Rang Moviy va o‘lcham kamida 130 bo‘lishi kerak.' },
+      },
+    ],
+  },
+  {
+    id: 'spiral',
+    title: 'Super Spiral (Chempionat)',
+    badge: 'Spiral Ustasi',
+    accent: '#c084fc',
+    summary: 'Ichma-ich sikllar va qalam yordamida eng murakkab geometrik spirallarni chizing.',
+    levels: [
+      {
+        levelNo: 1,
+        name: '1-daraja: Kvadratlar guli',
+        description: 'Kamida 16 ta chiziqdan iborat aylanma kvadratlar guli chizing.',
+        hint: '«4 marta takrorla» ichida: «4 marta takrorla» (60 qadam, 90° buril) va keyin 90° yoki 45° buril.',
+        xp: 120,
+        startX: 0,
+        startY: 0,
+        allowedBlocks: ['scratch_when_flag', 'scratch_pen_down', 'scratch_pen_color', 'scratch_repeat', 'scratch_move', 'scratch_turn_right', 'scratch_turn_left'],
+        checkWin: (s) =>
+          s.segments.length >= 16
+            ? { won: true, message: `Chempion! ${s.segments.length} chiziqli ajoyib gul naqshi!` }
+            : { won: false, message: `Hozir ${s.segments.length} ta chiziq bor. Kamida 16 ta chiziq chizing.` },
+      },
+      {
+        levelNo: 2,
+        name: '2-daraja: 24 qirrali galaktika',
+        description: 'Ichma-ich sikl bilan kamida 24 ta chiziqli yulduzli galaktika chizing.',
+        hint: '«6 marta takrorla» ichida «4 marta takrorla» (50 qadam, 90° buril) + 60° buril.',
+        xp: 150,
+        startX: 0,
+        startY: 0,
+        allowedBlocks: ['scratch_when_flag', 'scratch_pen_down', 'scratch_pen_color', 'scratch_repeat', 'scratch_move', 'scratch_turn_right', 'scratch_turn_left'],
+        checkWin: (s) =>
+          s.segments.length >= 24
+            ? { won: true, message: `Ustoz darajasi! ${s.segments.length} ta chiziqli galaktika yaratdingiz!` }
+            : { won: false, message: `Hozir ${s.segments.length} ta chiziq bor. Kamida 24 chiziqqa yetkazing.` },
       },
     ],
   },

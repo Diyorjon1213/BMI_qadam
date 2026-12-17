@@ -18,6 +18,17 @@ interface VideoLibrarySectionProps {
   canManage?: boolean;
 }
 
+function toSafeYouTubeEmbed(url: string): { embedUrl: string; watchUrl: string } {
+  const m = url.match(/(?:embed\/|v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (m) {
+    return {
+      embedUrl: `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1`,
+      watchUrl: `https://www.youtube.com/watch?v=${m[1]}`,
+    };
+  }
+  return { embedUrl: url, watchUrl: url };
+}
+
 export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({ canManage = false }) => {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -122,15 +133,16 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({ canMan
             >
               <iframe
                 key={active.id}
-                src={active.videoUrl}
+                src={toSafeYouTubeEmbed(active.videoUrl).embedUrl}
                 title={active.title}
+                referrerPolicy="strict-origin-when-cross-origin"
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
               />
             </div>
 
-            {/* Video Title & Mandatory Attribution Bar */}
+            {/* Video Title & Mandatory Attribution Bar + Direct YouTube Fallback */}
             <div
               style={{
                 marginTop: '12px',
@@ -157,19 +169,15 @@ export const VideoLibrarySection: React.FC<VideoLibrarySectionProps> = ({ canMan
                 </div>
                 <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', marginTop: '6px' }}>
                   Manba: <strong>{active.source}</strong> · Muallif: <strong>{active.author}</strong>
-                  {active.authorUrl && (
-                    <>
-                      {' · '}
-                      <a
-                        href={active.authorUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ color: 'var(--sandy)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        Asl manbani ochish <ExternalLink size={12} />
-                      </a>
-                    </>
-                  )}
+                  {' · '}
+                  <a
+                    href={toSafeYouTubeEmbed(active.videoUrl).watchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: 'var(--sandy)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}
+                  >
+                    YouTube’da ochish <ExternalLink size={12} />
+                  </a>
                 </div>
               </div>
 

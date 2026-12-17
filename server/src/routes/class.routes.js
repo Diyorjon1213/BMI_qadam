@@ -11,5 +11,6 @@ router.post('/classes/:classId/members', requireAuth, requireRole('TEACHER', 'AD
 router.delete('/classes/:classId/members/:studentId', requireAuth, requireRole('TEACHER', 'ADMIN'), classController.removeMember);
 router.get('/classes/:classId/messages', requireAuth, classController.getMessages);
 router.post('/classes/:classId/messages', requireAuth, classController.postMessage);
+router.delete('/classes/:classId/messages/:messageId', requireAuth, classController.deleteMessage);
 
 export default router;

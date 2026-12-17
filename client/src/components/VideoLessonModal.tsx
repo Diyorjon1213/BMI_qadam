@@ -75,10 +75,11 @@ export const VideoLessonModal: React.FC<VideoLessonModalProps> = ({ lesson, onCl
         >
           {lesson.videoUrl ? (
             <iframe
-              src={lesson.videoUrl}
+              src={lesson.videoUrl.replace('www.youtube.com/embed/', 'www.youtube-nocookie.com/embed/') + '?rel=0&modestbranding=1'}
               title={lesson.title}
+              referrerPolicy="strict-origin-when-cross-origin"
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
           ) : (

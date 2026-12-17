@@ -16,7 +16,11 @@ export async function chat(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Savol matnini kiriting' });
   }
   try {
-    const data = await aiService.chatWithAi({ message: parsed.data.message, role: req.user.role });
+    const data = await aiService.chatWithAi({
+      message: parsed.data.message,
+      role: req.user.role,
+      history: Array.isArray(req.body?.history) ? req.body.history : [],
+    });
     return res.json(data);
   } catch (err) {
     return res.status(500).json({ error: err.message || 'AI chat xatoligi' });

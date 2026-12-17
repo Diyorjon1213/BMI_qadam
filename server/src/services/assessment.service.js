@@ -1,8 +1,14 @@
 import { prisma } from '../config/prisma.js';
 
-export async function getQuestions(testType, isStaff) {
-  const type = testType === 'POST' ? 'POST' : 'PRE';
-  const qs = await prisma.testQuestion.findMany({ where: { testType: type }, orderBy: { order: 'asc' } });
+export async function getQuestions(testType, topic, isStaff) {
+  const where = {};
+  if (testType === 'PRE' || testType === 'POST' || testType === 'TOPIC') {
+    where.testType = testType;
+  }
+  if (topic && topic !== 'ALL') {
+    where.topic = String(topic);
+  }
+  const qs = await prisma.testQuestion.findMany({ where, orderBy: [{ topic: 'asc' }, { order: 'asc' }] });
   return qs.map((q) => ({
     id: q.id,
     testType: q.testType,
@@ -13,11 +19,21 @@ export async function getQuestions(testType, isStaff) {
   }));
 }
 
+export async function listTestTopics() {
+  const qs = await prisma.testQuestion.findMany({ select: { topic: true, testType: true } });
+  const map = new Map();
+  for (const q of qs) {
+    const key = q.topic;
+    map.set(key, (map.get(key) || 0) + 1);
+  }
+  return Array.from(map.entries()).map(([topic, count]) => ({ topic, count }));
+}
+
 export async function createQuestion({ testType, topic, question, options, correctIndex }) {
   if (!question || !Array.isArray(options) || options.length < 2) {
     throw Object.assign(new Error('Savol va kamida 2 ta javob varianti kiriting'), { status: 400 });
   }
-  const type = testType === 'POST' ? 'POST' : 'PRE';
+  const type = ['PRE', 'POST', 'TOPIC'].includes(testType) ? testType : 'TOPIC';
   const count = await prisma.testQuestion.count({ where: { testType: type } });
   return prisma.testQuestion.create({
     data: {
@@ -31,35 +47,81 @@ export async function createQuestion({ testType, topic, question, options, corre
   });
 }
 
-export async function submitTestAttempt(userId, { testType, answers }) {
-  const type = testType === 'POST' ? 'POST' : 'PRE';
-  const ansArr = Array.isArray(answers) ? answers.map(Number) : [];
-  const qs = await prisma.testQuestion.findMany({ where: { testType: type }, orderBy: { order: 'asc' } });
+export async function submitTestAttempt(userId, { testType, topic, answers }) {
+  const type = ['PRE', 'POST', 'TOPIC'].includes(testType) ? testType : 'PRE';
+
+  // Support both new ID-based answers [{ questionId, selectedIndex }] and legacy index array
+  let qs = [];
+  const answerMap = new Map();
+
+  if (Array.isArray(answers) && answers.length > 0 && typeof answers[0] === 'object' && answers[0]?.questionId) {
+    const ids = answers.map((a) => String(a.questionId));
+    qs = await prisma.testQuestion.findMany({ where: { id: { in: ids } }, orderBy: { order: 'asc' } });
+    for (const a of answers) {
+      answerMap.set(String(a.questionId), Number(a.selectedIndex));
+    }
+  } else {
+    const where = { testType: type };
+    if (topic && topic !== 'ALL') where.topic = String(topic);
+    qs = await prisma.testQuestion.findMany({ where, orderBy: { order: 'asc' } });
+    const arr = Array.isArray(answers) ? answers.map(Number) : [];
+    qs.forEach((q, idx) => answerMap.set(q.id, arr[idx] ?? -1));
+  }
+
   if (qs.length === 0) {
     throw Object.assign(new Error('Test savollari topilmadi'), { status: 400 });
   }
 
   let correctCnt = 0;
-  qs.forEach((q, idx) => {
-    if (ansArr[idx] === q.correctIndex) correctCnt += 1;
+  const detailedResults = qs.map((q) => {
+    const selectedIndex = answerMap.has(q.id) ? answerMap.get(q.id) : -1;
+    const isCorrect = selectedIndex === q.correctIndex;
+    if (isCorrect) correctCnt += 1;
+    const options = JSON.parse(q.options || '[]');
+    return {
+      questionId: q.id,
+      question: q.question,
+      topic: q.topic,
+      selectedIndex,
+      correctIndex: q.correctIndex,
+      correctAnswer: options[q.correctIndex] || '',
+      isCorrect,
+    };
   });
+
   const score = Math.round((correctCnt / qs.length) * 100);
 
   const attempt = await prisma.testAttempt.create({
     data: {
       userId,
-      testType: type,
+      testType: topic && topic !== 'ALL' ? `TOPIC:${topic}` : type,
       score,
       correctCnt,
       totalCnt: qs.length,
-      answers: JSON.stringify(ansArr),
+      answers: JSON.stringify(detailedResults.map((d) => ({ questionId: d.questionId, selectedIndex: d.selectedIndex }))),
       isDemo: false,
     },
   });
+
+  // Award XP for passing test (>= 60%)
+  let xpEarned = 0;
+  if (score >= 60) {
+    xpEarned = Math.round(score / 2);
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (user) {
+      const newXp = user.xp + xpEarned;
+      await prisma.user.update({
+        where: { id: userId },
+        data: { xp: newXp, level: Math.max(1, Math.floor(newXp / 100) + 1) },
+      });
+    }
+  }
+
   await prisma.activityLog.create({
-    data: { userId, action: `TEST_${type}`, target: `${score}% (${correctCnt}/${qs.length})` },
+    data: { userId, action: `TEST_${type}`, target: `${topic || type}: ${score}% (${correctCnt}/${qs.length})` },
   });
-  return attempt;
+
+  return { ...attempt, xpEarned, detailedResults };
 }
 
 export async function getMyAssessmentSummary(userId) {
@@ -70,6 +132,7 @@ export async function getMyAssessmentSummary(userId) {
   return {
     pre: attempts.find((a) => a.testType === 'PRE') || null,
     post: attempts.find((a) => a.testType === 'POST') || null,
+    history: attempts.slice(0, 12),
     survey,
   };
 }

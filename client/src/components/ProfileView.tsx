@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Award, BookOpen, CheckCircle2, Clock, Lock, Save, Shield, User as UserIcon, Zap } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Clock, Lock, LogOut, Save, Shield, User as UserIcon, Zap } from 'lucide-react';
 import { apiFetch } from '../api';
 import { User } from '../types';
 
 interface ProfileViewProps {
   onUserUpdated: (user: User) => void;
+  onLogout: () => void;
 }
 
 const ALL_BADGES = [
@@ -26,7 +27,7 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-export const ProfileView: React.FC<ProfileViewProps> = ({ onUserUpdated }) => {
+export const ProfileView: React.FC<ProfileViewProps> = ({ onUserUpdated, onLogout }) => {
   const [profile, setProfile] = useState<any>(null);
   const [tab, setTab] = useState<'overview' | 'badges' | 'settings'>('overview');
   const [fullName, setFullName] = useState('');
@@ -128,17 +129,26 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onUserUpdated }) => {
           </div>
         </div>
 
-        {/* Level & XP Progress */}
-        <div style={{ minWidth: '210px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px' }}>
-            <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Daraja {profile.level}</span>
-            <span className="tabular" style={{ color: 'var(--sandy)', fontWeight: 700 }}>
-              {profile.xp} / {nextLevelXp} XP
-            </span>
+        {/* Level & XP Progress + Logout inside Profile */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '220px' }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '6px' }}>
+              <span style={{ fontWeight: 600, color: 'var(--ink)' }}>Daraja {profile.level}</span>
+              <span className="tabular" style={{ color: 'var(--sandy)', fontWeight: 700 }}>
+                {profile.xp} / {nextLevelXp} XP
+              </span>
+            </div>
+            <div style={{ height: '7px', background: 'var(--ebony-deep)', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ width: `${Math.max(8, levelProgress)}%`, height: '100%', background: 'var(--sandy)', borderRadius: '999px' }} />
+            </div>
           </div>
-          <div style={{ height: '7px', background: 'var(--ebony-deep)', borderRadius: '999px', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.max(8, levelProgress)}%`, height: '100%', background: 'var(--sandy)', borderRadius: '999px' }} />
-          </div>
+          <button
+            className="btn-ghost"
+            onClick={onLogout}
+            style={{ justifyContent: 'center', color: 'var(--err)', borderColor: 'rgba(248, 113, 113, 0.3)' }}
+          >
+            <LogOut size={14} /> Profildan chiqish
+          </button>
         </div>
       </div>
 

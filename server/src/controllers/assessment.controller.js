@@ -2,7 +2,12 @@ import * as assessmentService from '../services/assessment.service.js';
 
 export async function listQuestions(req, res) {
   const isStaff = req.user.role === 'TEACHER' || req.user.role === 'ADMIN';
-  const data = await assessmentService.getQuestions(req.query.type, isStaff);
+  const data = await assessmentService.getQuestions(req.query.type, req.query.topic, isStaff);
+  return res.json(data);
+}
+
+export async function listTopics(_req, res) {
+  const data = await assessmentService.listTestTopics();
   return res.json(data);
 }
 

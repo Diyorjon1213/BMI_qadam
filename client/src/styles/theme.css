@@ -28,26 +28,29 @@
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  /* Radii & Subtle Shadows */
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --shadow-hard: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sandy: 0 0 0 1px var(--sandy-border);
+  /* Radii & Premium Shadows */
+  --radius-sm: 9px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --shadow-hard: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-sandy: 0 6px 20px rgba(255, 235, 59, 0.22);
+  --bg-ambient: radial-gradient(ellipse 65% 45% at 15% -5%, rgba(255, 235, 59, 0.09), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 92% 105%, rgba(56, 189, 248, 0.09), transparent 60%),
+    #0b0e14;
 }
 
 [data-theme='light'] {
   /* Earthy Forest Clean Light Mode */
   --ebony-deep: #f4f3ee;
   --ebony: #ffffff;
-  --ebony-elevated: #eae8e0;
+  --ebony-elevated: #eceae2;
   --ebony-border: #dcdad1;
-  --sandy: #344e41;
+  --sandy: #2d4739;
   --sandy-hover: #3a5a40;
   --sandy-dim: rgba(88, 129, 87, 0.12);
-  --sandy-border: rgba(52, 78, 65, 0.35);
+  --sandy-border: rgba(45, 71, 57, 0.35);
 
-  --ink: #1b241f;
+  --ink: #17211c;
   --ink-muted: #425048;
   --ink-subtle: #55635b;
   --ink-on-sandy: #ffffff;
@@ -56,7 +59,11 @@
   --ok-bg: rgba(21, 128, 61, 0.1);
   --err: #dc2626;
   --err-bg: rgba(220, 38, 38, 0.1);
-  --shadow-hard: 0 1px 3px rgba(27, 36, 31, 0.06);
+  --shadow-hard: 0 6px 20px rgba(23, 33, 28, 0.06);
+  --shadow-sandy: 0 4px 14px rgba(45, 71, 57, 0.2);
+  --bg-ambient: radial-gradient(ellipse 60% 45% at 15% 0%, rgba(163, 177, 138, 0.24), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 90% 100%, rgba(88, 129, 87, 0.14), transparent 60%),
+    #f4f3ee;
 }
 
 * {
@@ -69,7 +76,8 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background-color: var(--ebony-deep);
+  background: var(--bg-ambient);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -171,11 +179,13 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  box-shadow: var(--shadow-sandy);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .btn-sandy:hover:not(:disabled) {
   background: var(--sandy-hover);
+  transform: translateY(-1px);
 }
 
 .btn-sandy:disabled {
@@ -227,6 +237,12 @@ a:focus-visible {
   border: 1px solid var(--ebony-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-hard);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--sandy-border);
 }
 
 .pill {

@@ -68,3 +68,17 @@ export async function postMessage(req, res) {
     return res.status(err.status || 500).json({ error: err.message });
   }
 }
+
+export async function deleteMessage(req, res) {
+  try {
+    const data = await classService.deleteClassMessage(
+      String(req.params.classId),
+      String(req.params.messageId),
+      req.user.userId,
+      req.user.role
+    );
+    return res.json(data);
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message });
+  }
+}

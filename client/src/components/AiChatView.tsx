@@ -51,7 +51,7 @@ export const AiChatView: React.FC<AiChatViewProps> = ({ userRole, userName }) =>
     try {
       const res = await apiFetch<{ reply: string }>('/api/ai/chat', {
         method: 'POST',
-        body: JSON.stringify({ message: content }),
+        body: JSON.stringify({ message: content, history: messages.slice(-6) }),
       });
       setMessages((prev) => [
         ...prev,

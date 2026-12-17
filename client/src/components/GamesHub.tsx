@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowLeft, Award, Bug, Compass, GitBranch, HelpCircle, Palette, Play, RotateCcw, X, Zap } from 'lucide-react';
+import { ArrowLeft, Award, Bug, Compass, GitBranch, HelpCircle, Orbit, Palette, Play, RotateCcw, Sparkles, SunMedium, X, Zap } from 'lucide-react';
 import { ScratchEditor } from './ScratchEditor';
 import { StageCanvas } from './StageCanvas';
 import { createInitialSpriteState, runWorkspaceScript, SpriteState } from '../scratch/runtime';
@@ -77,52 +77,68 @@ export const GamesHub: React.FC<GamesHubProps> = ({ onXpUpdate }) => {
     setStatusMsg(null);
   };
 
-  const icons = { maze: Compass, debug: Bug, draw: Palette, cond: GitBranch, counter: Zap };
+  const icons = {
+    maze: Compass,
+    debug: Bug,
+    draw: Palette,
+    cond: GitBranch,
+    counter: Zap,
+    space: Orbit,
+    colors: SunMedium,
+    spiral: Sparkles,
+  };
 
   if (!selectedGame || !activeLevel) {
     return (
-      <div style={{ maxWidth: '1040px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ maxWidth: '1080px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700 }}>Interaktiv algoritmik o‘yinlar (5 ta o‘yin)</h1>
+          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700 }}>Interaktiv algoritmik o‘yinlar ({GAMES_CATALOG.length} ta o‘yin)</h1>
           <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: 'var(--ink-muted)' }}>
-            Har bir o‘yinda 2 tadan daraja mavjud. O‘yinni tanlab Scratch bloklari bilan g‘alaba qozoning.
+            Har bir o‘yinda 2 tadan daraja bor (jami {GAMES_CATALOG.length * 2} bosqich). Tanlang va o‘ynang!
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '14px' }}>
           {GAMES_CATALOG.map((g) => {
             const Icon = icons[g.id];
             const totalXp = g.levels.reduce((s, l) => s + l.xp, 0);
             return (
               <div
                 key={g.id}
-                className="studio-card"
-                style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '16px' }}
+                className="studio-card card-interactive"
+                style={{
+                  padding: '20px',
+                  borderTop: `3px solid ${g.accent}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '16px',
+                }}
               >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <div
                       style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: '10px',
-                        background: 'var(--ebony-deep)',
-                        border: '1px solid var(--ebony-border)',
-                        color: 'var(--sandy)',
+                        width: 42,
+                        height: 42,
+                        borderRadius: '11px',
+                        background: `${g.accent}1f`,
+                        border: `1px solid ${g.accent}55`,
+                        color: g.accent,
                         display: 'grid',
                         placeItems: 'center',
                       }}
                     >
-                      <Icon size={20} />
+                      <Icon size={21} />
                     </div>
                     <span className="pill pill-muted tabular">{g.levels.length} daraja · +{totalXp} XP</span>
                   </div>
-                  <h2 style={{ margin: '0 0 6px', fontSize: '17px' }}>{g.title}</h2>
-                  <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>{g.summary}</p>
+                  <h2 style={{ margin: '0 0 6px', fontSize: '16.5px' }}>{g.title}</h2>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>{g.summary}</p>
                 </div>
 
                 <button className="btn-sandy" style={{ width: '100%', justifyContent: 'center' }} onClick={() => openGame(g, 0)}>
-                  <Play size={14} /> O‘yinni ochish
+                  <Play size={14} /> O‘ynash
                 </button>
               </div>
             );
